@@ -8,12 +8,13 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const gameRoot = resolve(fileURLToPath(new URL('./game', import.meta.url)));
+const DEFAULT_PORT = 8080;
 
-/** `--port 9000`, or 8080 when the flag is missing or the value is not a usable port. */
+/** `--port 9000`, or the default when the flag is missing or the value is not a usable port. */
 function readPort(argv: string[]): number {
   const flagIndex = argv.indexOf('--port');
-  const requested = flagIndex === -1 ? 8080 : Number(argv[flagIndex + 1]);
-  return Number.isInteger(requested) && requested > 0 && requested < 65536 ? requested : 8080;
+  const requested = flagIndex === -1 ? DEFAULT_PORT : Number(argv[flagIndex + 1]);
+  return Number.isInteger(requested) && requested > 0 && requested < 65536 ? requested : DEFAULT_PORT;
 }
 
 const MIME: Record<string, string> = {

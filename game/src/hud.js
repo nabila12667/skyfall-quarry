@@ -5,6 +5,10 @@ import { BLOCKS, HOTBAR, MAX_HEALTH } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 
+/** Hull fractions where the bar turns amber, then red. */
+const HULL_WARN = 62;
+const HULL_CRIT = 32;
+
 /** A block colour nudged lighter at the top and darker at the bottom, for the hotbar swatch. */
 function swatchGradient([r, g, b]) {
   const light = `${r * 255 + 26},${g * 255 + 26},${b * 255 + 26}`;
@@ -130,10 +134,10 @@ export function createHud() {
 
     const hull = Math.max(0, Math.min(MAX_HEALTH, state.health));
     el.healthFill.style.width = `${(hull / MAX_HEALTH) * 100}%`;
-    el.healthFill.classList.toggle('warn', hull < 62 && hull >= 32);
-    el.healthFill.classList.toggle('crit', hull < 32);
+    el.healthFill.classList.toggle('warn', hull < HULL_WARN && hull >= HULL_CRIT);
+    el.healthFill.classList.toggle('crit', hull < HULL_CRIT);
     el.healthText.textContent = String(Math.ceil(hull));
-    el.vignette.classList.toggle('hurt', state.inVoid || hull < 32);
+    el.vignette.classList.toggle('hurt', state.inVoid || hull < HULL_CRIT);
     el.crosshair.classList.toggle('hot', Boolean(targetSolid));
 
     HOTBAR.forEach((id, index) => {

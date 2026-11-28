@@ -1,9 +1,9 @@
 // Keyboard and mouse: WASD walks, the mouse looks, left button mines, right button places, G
 // flips gravity, and 1 to 4 pick a block. One-shot presses are latched until the loop takes
 // them, so a quick click between two frames is never lost.
-const GAMEPLAY_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight'];
+const PLAY_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight'];
 const PREVENT_DEFAULT = new Set([
-  ...GAMEPLAY_KEYS, 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab',
+  ...PLAY_KEYS, 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab',
 ]);
 
 export function createInput(canvas, handlers) {

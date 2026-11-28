@@ -6,10 +6,11 @@ import { AIR, BLOCKS, CHUNK, WORLD_D, WORLD_H, WORLD_W } from './config.js';
 const CHUNKS_X = WORLD_W / CHUNK;
 const CHUNKS_Y = WORLD_H / CHUNK;
 const CHUNKS_Z = WORLD_D / CHUNK;
+const CHUNK_COUNT = CHUNKS_X * CHUNKS_Y * CHUNKS_Z;
 
 export function createWorld() {
   const cells = new Uint8Array(WORLD_W * WORLD_H * WORLD_D);
-  const dirty = new Uint8Array(CHUNKS_X * CHUNKS_Y * CHUNKS_Z);
+  const dirty = new Uint8Array(CHUNK_COUNT);
 
   const index = (x, y, z) => (y * WORLD_D + z) * WORLD_W + x;
   const inside = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < WORLD_W && y < WORLD_H && z < WORLD_D;
@@ -191,7 +192,7 @@ export function createWorld() {
     width: WORLD_W,
     height: WORLD_H,
     depth: WORLD_D,
-    chunkCount: CHUNKS_X * CHUNKS_Y * CHUNKS_Z,
+    chunkCount: CHUNK_COUNT,
     chunkX: CHUNKS_X,
     chunkY: CHUNKS_Y,
     chunkZ: CHUNKS_Z,

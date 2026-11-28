@@ -75,7 +75,9 @@ export function buildChunkMesh(world, cx, cy, cz) {
             const solidA = world.solid(x + corner.sideA[0], y + corner.sideA[1], z + corner.sideA[2]) ? 1 : 0;
             const solidB = world.solid(x + corner.sideB[0], y + corner.sideB[1], z + corner.sideB[2]) ? 1 : 0;
             const solidD = world.solid(x + corner.diagonal[0], y + corner.diagonal[1], z + corner.diagonal[2]) ? 1 : 0;
-            cornerShade[ci] = OCCLUSION[solidA && solidB ? 0 : 3 - (solidA + solidB + solidD)];
+            // Two closed edges trap the corner outright; otherwise every closed cell costs a step.
+            const closed = solidA + solidB + solidD;
+            cornerShade[ci] = OCCLUSION[solidA && solidB ? 0 : 3 - closed];
           }
 
           for (const ci of QUAD_TRIANGLES) {

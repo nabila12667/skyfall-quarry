@@ -127,11 +127,11 @@ function stageTwist(game, hud) {
   body.vz = 0;
 
   // Loose dust in the gap, caught falling up toward the island.
-  const dust = [
+  const dustCells = [
     [px + 2, under - 4, pz + 2], [px + 3, under - 6, pz + 1], [px + 1, under - 9, pz + 3],
     [px + 5, under - 5, pz - 1], [px + 6, under - 8, pz - 2],
   ];
-  for (const [x, y, z] of dust) world.set(x, y, z, DRIFT);
+  for (const [x, y, z] of dustCells) world.set(x, y, z, DRIFT);
 
   Object.assign(game.state, {
     score: 712,

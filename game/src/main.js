@@ -29,7 +29,7 @@ try {
 
 let bestScore = loadBest();
 let elapsed = 0;
-let hurtClock = 0;
+let hurtCooldown = 0;
 let shownMode = null;
 let lastFrame = performance.now();
 
@@ -195,13 +195,13 @@ function frame(now) {
       place: input.takePlace(),
     });
     if (game.state.inVoid) {
-      hurtClock += dt;
-      if (hurtClock > 0.85) {
-        hurtClock = 0;
+      hurtCooldown += dt;
+      if (hurtCooldown > 0.85) {
+        hurtCooldown = 0;
         audio.hurt();
       }
     } else {
-      hurtClock = 0;
+      hurtCooldown = 0;
     }
   } else {
     // Drop any look or click that arrived while a modal screen was up.

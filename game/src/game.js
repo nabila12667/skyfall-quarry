@@ -21,7 +21,7 @@ export const MODE_LOST = 'lost';
 const VOID_LOW = 0.6;
 const VOID_HIGH = 67;
 /** A satchel stack never grows past this. */
-const STACK_LIMIT = 99;
+const STACK_MAX = 99;
 
 export function createGame() {
   const world = createWorld();
@@ -131,7 +131,7 @@ export function createGame() {
       emit('crystal', `Skyglass recovered — ${state.crystals} of ${state.total}`);
     } else {
       const drop = BLOCKS[id].drop;
-      if (drop !== AIR) state.satchel[drop] = Math.min(STACK_LIMIT, (state.satchel[drop] || 0) + 1);
+      if (drop !== AIR) state.satchel[drop] = Math.min(STACK_MAX, (state.satchel[drop] || 0) + 1);
       state.score += SCORE_BLOCK;
       emit('mine');
     }

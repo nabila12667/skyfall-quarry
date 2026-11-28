@@ -36,7 +36,7 @@ export const REGEN = 2.4;
 /** Blocks mined per second while the mine button is held. */
 export const MINE_INTERVAL = 0.17;
 
-/** Block ids. Air is empty space and has no mesh. */
+/** Block ids. Air is empty space and has no mesh; the ids themselves are never renumbered. */
 export const AIR = 0;
 export const MOSSBED = 1;
 export const OCHRE = 2;

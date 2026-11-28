@@ -7,7 +7,7 @@ const LOOK_SENSITIVITY = 0.0022;
 const MAX_PITCH = 1.5;
 const ROLL_EASE = 7.5;
 
-function unit(v) {
+function normalize(v) {
   const length = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / length, v[1] / length, v[2] / length];
 }
@@ -52,13 +52,13 @@ export function createCamera() {
 
     const cosPitch = Math.cos(cam.pitch);
     const sinPitch = Math.sin(cam.pitch);
-    cam.forward = unit([
+    cam.forward = normalize([
       flatForward[0] * cosPitch + rolledUp[0] * sinPitch,
       flatForward[1] * cosPitch + rolledUp[1] * sinPitch,
       flatForward[2] * cosPitch + rolledUp[2] * sinPitch,
     ]);
 
-    const right = unit(cross(cam.forward, rolledUp));
+    const right = normalize(cross(cam.forward, rolledUp));
     // A camera rolled exactly a half turn has no horizontal right left; fall back to the yaw one.
     cam.right = Math.hypot(right[0], right[2]) < 1e-4 ? rolledRight : right;
     cam.up = cross(cam.right, cam.forward);

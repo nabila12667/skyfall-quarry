@@ -326,7 +326,6 @@ export function createRenderer(canvas) {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.disable(gl.CULL_FACE);
-    gl.enable(gl.DEPTH_TEST);
 
     proj = createPerspective(FOV_Y, canvas.width / canvas.height, NEAR_PLANE, FAR_PLANE);
     view = createView(camera.eye, camera.forward, camera.right, camera.up);

@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
 const repoDir = fileURLToPath(new URL('.', import.meta.url));
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 // The scorer's own caps (reference/gate.json). Only text_max_bytes shapes the bytes; the rest
 // refuse an entry the scorer would refuse: more than 4 screenshots or one over 256 KiB, more than
@@ -35,12 +35,12 @@ const CAPS = {
   game_path_max_bytes: 1000,
 };
 
-mkdirSync(outDir, { recursive: true });
+mkdirSync(outputDir, { recursive: true });
 
 // game/ is the entry itself; screenshots/ travels beside it when the repository has any.
-cpSync(join(repoDir, 'game'), join(outDir, 'game'), { recursive: true });
-mkdirSync(join(outDir, 'screenshots'), { recursive: true });
+cpSync(join(repoDir, 'game'), join(outputDir, 'game'), { recursive: true });
+mkdirSync(join(outputDir, 'screenshots'), { recursive: true });
 const shotsDir = join(repoDir, 'screenshots');
-if (existsSync(shotsDir)) cpSync(shotsDir, join(outDir, 'screenshots'), { recursive: true });
+if (existsSync(shotsDir)) cpSync(shotsDir, join(outputDir, 'screenshots'), { recursive: true });
 
-writeFileSync(join(outDir, 'dossier.json'), buildDossier(outDir, CAPS));
+writeFileSync(join(outputDir, 'dossier.json'), buildDossier(outputDir, CAPS));

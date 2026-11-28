@@ -2,6 +2,9 @@
 // for mining and placing, a rising chime for skyglass, a long sweep when gravity turns over, and
 // a low growl while the void is eating the hull.
 
+/** How loud the whole graph sits under the rest of the page. */
+const MASTER_GAIN = 0.24;
+
 export function createAudio() {
   let ctx = null;
   let master = null;
@@ -13,7 +16,7 @@ export function createAudio() {
       if (!AudioCtor) return null;
       ctx = new AudioCtor();
       master = ctx.createGain();
-      master.gain.value = 0.24;
+      master.gain.value = MASTER_GAIN;
       master.connect(ctx.destination);
     }
     if (ctx.state === 'suspended') ctx.resume();

@@ -10,6 +10,7 @@ import { createRandom, fbm2 } from './random.js';
 const LOWER = { cx: 29, cz: 35, radius: 20.5 };
 const UPPER = { cx: 37, cz: 27, radius: 15.5 };
 
+const COLUMN_COUNT = WORLD_W * WORLD_D;
 const columnIndex = (x, z) => z * WORLD_W + x;
 
 /** The lower quarry: loose slate and chalk under moss and ochre clay, ragged underneath. */
@@ -165,8 +166,8 @@ function hollowAroundShards(world, shards) {
 export function generateWorld(world, seed) {
   world.clear();
   const random = createRandom(seed ^ 0x51ed270b);
-  const surface = new Int16Array(WORLD_W * WORLD_D).fill(-1);
-  const underside = new Int16Array(WORLD_W * WORLD_D).fill(-1);
+  const surface = new Int16Array(COLUMN_COUNT).fill(-1);
+  const underside = new Int16Array(COLUMN_COUNT).fill(-1);
 
   growLowerIsland(world, seed, surface);
   growUpperIsland(world, seed, underside);

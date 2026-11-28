@@ -1,6 +1,9 @@
 // A seeded random generator and a touch of value noise. The same seed always grows the same pair
 // of islands, which is what keeps the screenshot scenes and a shared seed repeatable.
 
+/** One over 2^32, turning the generator's unsigned integers into floats below 1. */
+const INV_UINT32 = 1 / 4294967296;
+
 /** Mulberry32: a compact 32-bit generator returning floats in [0, 1). */
 export function createRandom(seed) {
   let state = seed >>> 0;
@@ -8,7 +11,7 @@ export function createRandom(seed) {
     state = (state + 0x6d2b79f5) >>> 0;
     let t = Math.imul(state ^ (state >>> 15), 1 | state);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((t ^ (t >>> 14)) >>> 0) * INV_UINT32;
   };
 }
 
@@ -16,7 +19,7 @@ export function createRandom(seed) {
 export function hash2(x, y, seed) {
   let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(seed | 0, 1442695041);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  return ((h ^ (h >>> 16)) >>> 0) * INV_UINT32;
 }
 
 /** Smooth value noise in [-1, 1], blended from a lattice of hashed corners. */

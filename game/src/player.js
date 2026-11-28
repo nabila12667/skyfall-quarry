@@ -4,7 +4,7 @@
 import { PLAYER } from './config.js';
 
 /** The smallest gap kept between the body and a block face, so edges never count as overlaps. */
-const SKIN = 1e-4;
+const SURFACE_EPS = 1e-4;
 
 export function createPlayer(world) {
   const body = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, onGround: false, walk: 0 };
@@ -21,12 +21,12 @@ export function createPlayer(world) {
   }
 
   function collidesAt(x, y, z) {
-    const x0 = Math.floor(x + SKIN);
-    const x1 = Math.floor(x + PLAYER.width - SKIN);
-    const y0 = Math.floor(y + SKIN);
-    const y1 = Math.floor(y + PLAYER.height - SKIN);
-    const z0 = Math.floor(z + SKIN);
-    const z1 = Math.floor(z + PLAYER.width - SKIN);
+    const x0 = Math.floor(x + SURFACE_EPS);
+    const x1 = Math.floor(x + PLAYER.width - SURFACE_EPS);
+    const y0 = Math.floor(y + SURFACE_EPS);
+    const y1 = Math.floor(y + PLAYER.height - SURFACE_EPS);
+    const z0 = Math.floor(z + SURFACE_EPS);
+    const z1 = Math.floor(z + PLAYER.width - SURFACE_EPS);
     for (let cy = y0; cy <= y1; cy += 1) {
       for (let cz = z0; cz <= z1; cz += 1) {
         for (let cx = x0; cx <= x1; cx += 1) {
