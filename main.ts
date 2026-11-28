@@ -1,33 +1,22 @@
-// Skyfall Quarry, a make-minecraft-01 entry (Node 22, standard library only).
+// main.ts — package this repository's entry for the grader.
 //
-// The game is this repository's game/ folder: plain static files a desktop browser loads offline,
-// with no library and no network request. game/index.html starts a hand-written WebGL voxel
-// renderer (game/src/renderer.js, game/src/mesher.js) over a procedurally grown pair of islands
-// (game/src/worldgen.js). The twist is gravity: game/src/game.js flips it, game/src/player.js walks
-// either floor, game/src/camera.js rolls the view a half turn, and loose driftdust pours the way
-// gravity pulls. Ten skyglass shards, a hull that drains in the void, and a restart close the loop.
+// The entry is the game/ folder: static files, no build step, no network. This script copies
+// game/ and screenshots/ beside itself into the output directory and writes dossier.json there —
+// the summary the judge reads — with the vendored make.fun library. The caps below are the
+// scorer's own limits, so an entry the scorer would reject never gets packaged.
 //
-// This program hands the entry in: it copies game/ and screenshots/ from beside this file into the
-// output directory and writes dossier.json there, the summary the judge reads, using the vendored
-// make.fun library (vendor/makefun-game.ts, unchanged from the kit). The caps below are the
-// scorer's own.
-//
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+// Locally:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
-const repoDir = fileURLToPath(new URL('.', import.meta.url));
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const root = fileURLToPath(new URL('.', import.meta.url));
+const output = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-// The scorer's own caps (reference/gate.json). Only text_max_bytes shapes the bytes; the rest
-// refuse an entry the scorer would refuse: more than 4 screenshots or one over 256 KiB, more than
-// 993 files in game/ or 48 MiB of game files in all, or a path under game/ over 1000 bytes.
-const CAPS = {
+/** The scorer's reference caps (reference/gate.json), enforced before packaging. */
+const LIMITS = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   game_max_files: 993,
@@ -35,12 +24,34 @@ const CAPS = {
   game_path_max_bytes: 1000,
 };
 
-mkdirSync(outputDir, { recursive: true });
+/** Copy every regular file from one directory into another, keeping the file names. */
+function copyFlat(from: string, to: string): void {
+  if (!existsSync(from)) return;
+  mkdirSync(to, { recursive: true });
+  for (const name of readdirSync(from)) {
+    const source = join(from, name);
+    if (statSync(source).isFile()) copyFileSync(source, join(to, name));
+  }
+}
 
-// game/ is the entry itself; screenshots/ travels beside it when the repository has any.
-cpSync(join(repoDir, 'game'), join(outputDir, 'game'), { recursive: true });
-mkdirSync(join(outputDir, 'screenshots'), { recursive: true });
-const shotsDir = join(repoDir, 'screenshots');
-if (existsSync(shotsDir)) cpSync(shotsDir, join(outputDir, 'screenshots'), { recursive: true });
+/** Copy a directory and everything under it, recreating the tree at the destination. */
+function copyTree(from: string, to: string): void {
+  mkdirSync(to, { recursive: true });
+  for (const name of readdirSync(from)) {
+    const source = join(from, name);
+    const target = join(to, name);
+    if (statSync(source).isDirectory()) copyTree(source, target);
+    else copyFileSync(source, target);
+  }
+}
 
-writeFileSync(join(outputDir, 'dossier.json'), buildDossier(outputDir, CAPS));
+mkdirSync(output, { recursive: true });
+
+// The game travels whole, subdirectories and all.
+copyTree(join(root, 'game'), join(output, 'game'));
+
+// Screenshots are flat files; the repository may have none yet.
+copyFlat(join(root, 'screenshots'), join(output, 'screenshots'));
+
+writeFileSync(join(output, 'dossier.json'), buildDossier(output, LIMITS));
+console.log(`packaged game/ and screenshots/ into ${output}, with dossier.json beside them`);
