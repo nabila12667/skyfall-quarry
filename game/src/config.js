@@ -1,16 +1,19 @@
-// Every tuning number of Skyfall Quarry in one place: the voxel world's size, the block palette
-// (all original names and colours), the player's body and the gravity that pulls either way.
+// Every tuning number for Skyfall Quarry lives here: the size of the voxel world, the block
+// palette (all original names and colours), the digger's body, and the gravity that can pull
+// either way.
 
 /** The voxel world, in blocks. */
 export const WORLD_W = 64;
 export const WORLD_H = 64;
 export const WORLD_D = 64;
-/** A chunk is a cube of blocks; its mesh is rebuilt on its own when a block near it changes. */
+
+/** A chunk is a cube of blocks; its mesh is rebuilt alone when a block nearby changes. */
 export const CHUNK = 16;
 
 /** The fixed simulation step, in seconds. */
 export const STEP = 1 / 60;
-/** How far the player can reach to mine or place, in blocks. */
+
+/** How far, in blocks, the digger can reach to mine or to place. */
 export const REACH = 5.6;
 
 export const PLAYER = {
@@ -33,7 +36,7 @@ export const REGEN = 2.4;
 /** Blocks mined per second while the mine button is held. */
 export const MINE_INTERVAL = 0.17;
 
-/** The kinds of block in the world. Air has no mesh. */
+/** Block ids. Air is empty space and has no mesh. */
 export const AIR = 0;
 export const MOSSBED = 1;
 export const OCHRE = 2;
@@ -45,29 +48,33 @@ export const DUSKROCK = 7;
 export const NIGHTMOSS = 8;
 
 /**
- * Each block: its name, its colour (three floats, 0 to 1), whether it stops the player,
- * whether it is loose (falls in the direction gravity pulls), whether it glows, and what
- * it drops into the satchel when mined (0 for none: skyglass only scores).
+ * Build one palette entry. A block carries its name, its colour (three floats, 0 to 1), whether
+ * it stops the digger, whether it is loose (pouring the way gravity pulls), whether it glows, and
+ * what it drops into the satchel when mined (AIR for nothing: skyglass only scores).
  */
+function defineBlock(name, color, solid, loose = false, glow = false, drop = AIR) {
+  return { name, color, solid, loose, glow, drop };
+}
+
 export const BLOCKS = [
-  { name: 'Air', color: [0, 0, 0], solid: false, loose: false, glow: false, drop: AIR },
-  { name: 'Mossbed', color: [0.47, 0.68, 0.36], solid: true, loose: false, glow: false, drop: OCHRE },
-  { name: 'Ochre Clay', color: [0.71, 0.47, 0.29], solid: true, loose: false, glow: false, drop: OCHRE },
-  { name: 'Slate', color: [0.37, 0.42, 0.51], solid: true, loose: false, glow: false, drop: SLATE },
-  { name: 'Chalk', color: [0.83, 0.80, 0.71], solid: true, loose: false, glow: false, drop: CHALK },
-  { name: 'Driftdust', color: [0.86, 0.77, 0.57], solid: true, loose: true, glow: false, drop: DRIFT },
-  { name: 'Skyglass', color: [0.42, 0.93, 1.00], solid: true, loose: false, glow: true, drop: AIR },
-  { name: 'Duskrock', color: [0.43, 0.41, 0.61], solid: true, loose: false, glow: false, drop: SLATE },
-  { name: 'Nightmoss', color: [0.33, 0.57, 0.60], solid: true, loose: false, glow: false, drop: CHALK },
+  defineBlock('Air', [0, 0, 0], false),
+  defineBlock('Mossbed', [0.47, 0.68, 0.36], true, false, false, OCHRE),
+  defineBlock('Ochre Clay', [0.71, 0.47, 0.29], true, false, false, OCHRE),
+  defineBlock('Slate', [0.37, 0.42, 0.51], true, false, false, SLATE),
+  defineBlock('Chalk', [0.83, 0.80, 0.71], true, false, false, CHALK),
+  defineBlock('Driftdust', [0.86, 0.77, 0.57], true, true, false, DRIFT),
+  defineBlock('Skyglass', [0.42, 0.93, 1.00], true, false, true, AIR),
+  defineBlock('Duskrock', [0.43, 0.41, 0.61], true, false, false, SLATE),
+  defineBlock('Nightmoss', [0.33, 0.57, 0.60], true, false, false, CHALK),
 ];
 
-/** The blocks the player carries and places, in hotbar order (keys 1 to 4). */
+/** The blocks the digger carries and places, in hotbar order (keys 1 to 4). */
 export const HOTBAR = [OCHRE, SLATE, CHALK, DRIFT];
 
 /** The satchel a fresh run starts with. */
 export const START_SATCHEL = { [OCHRE]: 10, [SLATE]: 6, [CHALK]: 8, [DRIFT]: 6 };
 
-/** Points for mining a block, and for bringing back a skyglass shard. */
+/** Points for mining an ordinary block, and for bringing back a skyglass shard. */
 export const SCORE_BLOCK = 4;
 export const SCORE_CRYSTAL = 100;
 

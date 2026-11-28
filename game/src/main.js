@@ -1,6 +1,6 @@
-// Boot and the one loop: read input, advance the game, paint the frame, refresh the HUD. The title,
-// play, pause, win and lost screens share this loop. ?shot=title|play|twist|void stages a scene for a
-// screenshot and sets window.__shotReady instead of starting the loop.
+// Boot and the single loop: read input, advance the game, paint the frame, refresh the HUD. The
+// title, play, pause, win and lost screens all share this loop. ?shot=title|play|twist|void
+// stages a scene for a screenshot and sets window.__shotReady instead of starting the loop.
 import { BEST_KEY } from './config.js';
 import { createRenderer } from './renderer.js';
 import { createGame, MODE_LOST, MODE_PAUSE, MODE_PLAY, MODE_TITLE, MODE_WON } from './game.js';
@@ -10,7 +10,7 @@ import { createAudio } from './audio.js';
 import { stageShot } from './shots.js';
 
 const params = new URLSearchParams(window.location.search);
-const shot = params.get('shot');
+const shotName = params.get('shot');
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const initialSeed = Number.isInteger(seedParam) ? seedParam : ((Math.random() * 0xffffffff) >>> 0);
 
@@ -23,17 +23,17 @@ let renderer = null;
 try {
   renderer = createRenderer(canvas);
 } catch (error) {
-  const card = document.querySelector('#screen-title .lede');
-  if (card) card.textContent = `This game needs WebGL, and the browser refused to start it: ${error.message}`;
+  const lede = document.querySelector('#screen-title .lede');
+  if (lede) lede.textContent = `This game needs WebGL, and the browser refused to start it: ${error.message}`;
 }
 
-let best = readBest();
+let bestScore = loadBest();
 let elapsed = 0;
 let hurtClock = 0;
 let shownMode = null;
-let last = performance.now();
+let lastFrame = performance.now();
 
-function readBest() {
+function loadBest() {
   try {
     return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0;
   } catch {
@@ -41,7 +41,7 @@ function readBest() {
   }
 }
 
-function saveBest(value) {
+function storeBest(value) {
   try {
     window.localStorage.setItem(BEST_KEY, String(value));
   } catch {
@@ -53,12 +53,12 @@ function saveBest(value) {
 function setTitlePose() {
   const body = game.player.body;
   const eye = [body.x - 27, body.y + 13, body.z + 26];
-  const target = [body.x + 2, body.y + 14, body.z - 2];
-  const dx = target[0] - eye[0];
-  const dy = target[1] - eye[1];
-  const dz = target[2] - eye[2];
-  const len = Math.hypot(dx, dy, dz);
-  game.camera.setPose(eye, Math.atan2(dx, dz) + 0.42, Math.asin(dy / len) - 0.06, 0);
+  const focus = [body.x + 2, body.y + 14, body.z - 2];
+  const dx = focus[0] - eye[0];
+  const dy = focus[1] - eye[1];
+  const dz = focus[2] - eye[2];
+  const length = Math.hypot(dx, dy, dz);
+  game.camera.setPose(eye, Math.atan2(dx, dz) + 0.42, Math.asin(dy / length) - 0.06, 0);
 }
 
 function beginRun() {
@@ -113,10 +113,12 @@ const input = createInput(canvas, {
   },
 });
 
+/** Show whichever screen and HUD state belongs to the game's current mode. */
 function syncMode() {
   const mode = game.state.mode;
   if (mode === shownMode) return;
   shownMode = mode;
+
   if (mode === MODE_PLAY) {
     hud.showScreen(null);
     hud.setHudVisible(true);
@@ -130,36 +132,54 @@ function syncMode() {
     hud.setHudVisible(false);
     document.body.classList.remove('playing');
   } else if (mode === MODE_WON || mode === MODE_LOST) {
-    if (game.state.score > best) {
-      best = game.state.score;
-      saveBest(best);
+    if (game.state.score > bestScore) {
+      bestScore = game.state.score;
+      storeBest(bestScore);
     }
     hud.setHudVisible(false);
-    hud.showEnd(mode === MODE_WON ? 'won' : 'lost', game.state, best);
+    hud.showEnd(mode === MODE_WON ? 'won' : 'lost', game.state, bestScore);
     document.body.classList.remove('playing');
     input.releaseLock();
   }
 }
 
 function handleEvent(event) {
-  if (event.type === 'mine') audio.mine();
-  else if (event.type === 'place') audio.place();
-  else if (event.type === 'crystal') {
-    audio.crystal();
-    hud.toast(event.text);
-  } else if (event.type === 'flip') {
-    audio.flip();
-    hud.toast(event.text);
-  } else if (event.type === 'void') hud.toast(event.text);
-  else if (event.type === 'empty') hud.toast('No blocks of that kind left — mine some more');
-  else if (event.type === 'win') audio.win();
-  else if (event.type === 'lose') audio.lose();
+  switch (event.type) {
+    case 'mine':
+      audio.mine();
+      break;
+    case 'place':
+      audio.place();
+      break;
+    case 'crystal':
+      audio.crystal();
+      hud.toast(event.text);
+      break;
+    case 'flip':
+      audio.flip();
+      hud.toast(event.text);
+      break;
+    case 'void':
+      hud.toast(event.text);
+      break;
+    case 'empty':
+      hud.toast('No blocks of that kind left — mine some more');
+      break;
+    case 'win':
+      audio.win();
+      break;
+    case 'lose':
+      audio.lose();
+      break;
+    default:
+      break;
+  }
 }
 
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-  last = now;
+  const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+  lastFrame = now;
   elapsed += dt;
 
   const mode = game.state.mode;
@@ -180,8 +200,11 @@ function frame(now) {
         hurtClock = 0;
         audio.hurt();
       }
-    } else hurtClock = 0;
+    } else {
+      hurtClock = 0;
+    }
   } else {
+    // Drop any look or click that arrived while a modal screen was up.
     input.takeLook();
     input.takeMine();
     input.takePlace();
@@ -198,7 +221,9 @@ function frame(now) {
       time: elapsed,
     });
   }
-  if (mode === MODE_PLAY || mode === MODE_PAUSE) hud.update(game.state, dt, Boolean(game.target) && mode === MODE_PLAY);
+  if (mode === MODE_PLAY || mode === MODE_PAUSE) {
+    hud.update(game.state, dt, Boolean(game.target) && mode === MODE_PLAY);
+  }
 }
 
 document.getElementById('start-button').addEventListener('click', beginRun);
@@ -209,8 +234,8 @@ document.getElementById('restart-button').addEventListener('click', beginRun);
 document.getElementById('flip-button').addEventListener('click', () => game.flipGravity());
 document.getElementById('end-title-button').addEventListener('click', backToTitle);
 document.getElementById('reset-best').addEventListener('click', () => {
-  best = 0;
-  saveBest(0);
+  bestScore = 0;
+  storeBest(0);
   hud.toast('Best score cleared');
 });
 
@@ -222,15 +247,15 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// A first world so the title screen hangs over a real quarry.
+// A first world, so the title screen hangs over a real quarry.
 game.reset(initialSeed);
 game.setMode(MODE_TITLE);
 setTitlePose();
 syncMode();
 
-if (shot) {
+if (shotName) {
   hud.setHudVisible(false);
-  stageShot(shot, game, hud);
+  stageShot(shotName, game, hud);
   if (renderer) {
     renderer.warm(game.world);
     renderer.draw({ camera: game.camera, worldData: game.world, target: game.target, time: 1.6 });
@@ -244,7 +269,7 @@ if (shot) {
   }
 } else {
   requestAnimationFrame((now) => {
-    last = now;
+    lastFrame = now;
     frame(now);
   });
 }

@@ -121,7 +121,20 @@ const BOX_EDGES = [
   [0, 0, 0, 0, 1, 0], [1, 0, 0, 1, 1, 0], [1, 0, 1, 1, 1, 1], [0, 0, 1, 0, 1, 1],
 ];
 
-function compile(gl, type, source) {
+/** Field of view, clip planes and the render-target pixel cap. */
+const FOV_Y = (72 * Math.PI) / 180;
+const NEAR_PLANE = 0.06;
+const FAR_PLANE = 220;
+const MAX_PIXEL_RATIO = 1.6;
+/** The colour the world fades into at distance, and the clear colour behind the sky. */
+const FOG_COLOR = [0.36, 0.355, 0.45];
+const FOG_NEAR = 26;
+const FOG_FAR = 96;
+/** Floats per vertex: position, normal, colour, glow. */
+const VERTEX_FLOATS = 10;
+const VERTEX_BYTES = VERTEX_FLOATS * 4;
+
+function createShader(gl, type, source) {
   const shader = gl.createShader(type);
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
@@ -131,16 +144,16 @@ function compile(gl, type, source) {
   return shader;
 }
 
-function program(gl, vsSource, fsSource) {
+function createProgram(gl, vsSource, fsSource) {
   const p = gl.createProgram();
-  gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vsSource));
-  gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fsSource));
+  gl.attachShader(p, createShader(gl, gl.VERTEX_SHADER, vsSource));
+  gl.attachShader(p, createShader(gl, gl.FRAGMENT_SHADER, fsSource));
   gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'program failed to link');
   return p;
 }
 
-function perspective(fovY, aspect, near, far) {
+function createPerspective(fovY, aspect, near, far) {
   const f = 1 / Math.tan(fovY / 2);
   const nf = 1 / (near - far);
   return new Float32Array([
@@ -151,7 +164,7 @@ function perspective(fovY, aspect, near, far) {
   ]);
 }
 
-function viewMatrix(eye, forward, right, up) {
+function createView(eye, forward, right, up) {
   return new Float32Array([
     right[0], up[0], -forward[0], 0,
     right[1], up[1], -forward[1], 0,
@@ -167,7 +180,7 @@ export function createRenderer(canvas) {
   const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('This browser could not start WebGL.');
 
-  const worldProg = program(gl, WORLD_VS, WORLD_FS);
+  const worldProg = createProgram(gl, WORLD_VS, WORLD_FS);
   const world = {
     prog: worldProg,
     aPos: gl.getAttribLocation(worldProg, 'aPos'),
@@ -182,7 +195,7 @@ export function createRenderer(canvas) {
     uTime: gl.getUniformLocation(worldProg, 'uTime'),
   };
 
-  const skyProg = program(gl, SKY_VS, SKY_FS);
+  const skyProg = createProgram(gl, SKY_VS, SKY_FS);
   const sky = {
     prog: skyProg,
     aPos: gl.getAttribLocation(skyProg, 'aPos'),
@@ -192,7 +205,7 @@ export function createRenderer(canvas) {
   gl.bindBuffer(gl.ARRAY_BUFFER, sky.buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 
-  const lineProg = program(gl, LINE_VS, LINE_FS);
+  const lineProg = createProgram(gl, LINE_VS, LINE_FS);
   const line = {
     prog: lineProg,
     aPos: gl.getAttribLocation(lineProg, 'aPos'),
@@ -204,12 +217,24 @@ export function createRenderer(canvas) {
   };
 
   const meshes = new Map();
-  const FOG = [0.36, 0.355, 0.45];
-  let proj = perspective((72 * Math.PI) / 180, 16 / 9, 0.06, 220);
-  let view = viewMatrix([0, 0, 0], [0, 0, 1], [1, 0, 0], [0, 1, 0]);
+  let proj = createPerspective(FOV_Y, 16 / 9, NEAR_PLANE, FAR_PLANE);
+  let view = createView([0, 0, 0], [0, 0, 1], [1, 0, 0], [0, 1, 0]);
 
+  /** Point the world program's attributes at the interleaved vertex layout. */
+  function bindWorldVertices() {
+    gl.enableVertexAttribArray(world.aPos);
+    gl.vertexAttribPointer(world.aPos, 3, gl.FLOAT, false, VERTEX_BYTES, 0);
+    gl.enableVertexAttribArray(world.aNormal);
+    gl.vertexAttribPointer(world.aNormal, 3, gl.FLOAT, false, VERTEX_BYTES, 12);
+    gl.enableVertexAttribArray(world.aColor);
+    gl.vertexAttribPointer(world.aColor, 3, gl.FLOAT, false, VERTEX_BYTES, 24);
+    gl.enableVertexAttribArray(world.aGlow);
+    gl.vertexAttribPointer(world.aGlow, 1, gl.FLOAT, false, VERTEX_BYTES, 36);
+  }
+
+  /** Match the drawing buffer to the window size, within a sane pixel-ratio cap. */
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.6);
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
     const w = Math.max(1, Math.floor(window.innerWidth * dpr));
     const h = Math.max(1, Math.floor(window.innerHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) {
@@ -231,7 +256,7 @@ export function createRenderer(canvas) {
       mesh = { buffer: gl.createBuffer(), count: 0 };
       meshes.set(ci, mesh);
     }
-    mesh.count = data.length / 10;
+    mesh.count = data.length / VERTEX_FLOATS;
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     worldData.clearDirty(ci);
@@ -292,7 +317,7 @@ export function createRenderer(canvas) {
     resize();
     const { camera, worldData, target, time, budget = 10 } = scene;
     gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(FOG[0], FOG[1], FOG[2], 1);
+    gl.clearColor(FOG_COLOR[0], FOG_COLOR[1], FOG_COLOR[2], 1);
     gl.clearDepth(1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
@@ -303,8 +328,8 @@ export function createRenderer(canvas) {
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.DEPTH_TEST);
 
-    proj = perspective((72 * Math.PI) / 180, canvas.width / canvas.height, 0.06, 220);
-    view = viewMatrix(camera.eye, camera.forward, camera.right, camera.up);
+    proj = createPerspective(FOV_Y, canvas.width / canvas.height, NEAR_PLANE, FAR_PLANE);
+    view = createView(camera.eye, camera.forward, camera.right, camera.up);
 
     let rebuilt = 0;
     for (let ci = 0; ci < worldData.chunkCount && rebuilt < budget; ci += 1) {
@@ -318,21 +343,14 @@ export function createRenderer(canvas) {
     gl.uniformMatrix4fv(world.uProj, false, proj);
     gl.uniformMatrix4fv(world.uView, false, view);
     gl.uniform3f(world.uCam, camera.eye[0], camera.eye[1], camera.eye[2]);
-    gl.uniform3f(world.uFog, FOG[0], FOG[1], FOG[2]);
-    gl.uniform2f(world.uFogRange, 26, 96);
+    gl.uniform3f(world.uFog, FOG_COLOR[0], FOG_COLOR[1], FOG_COLOR[2]);
+    gl.uniform2f(world.uFogRange, FOG_NEAR, FOG_FAR);
     gl.uniform1f(world.uTime, time);
 
     for (const mesh of meshes.values()) {
       if (!mesh.count) continue;
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
-      gl.enableVertexAttribArray(world.aPos);
-      gl.vertexAttribPointer(world.aPos, 3, gl.FLOAT, false, 40, 0);
-      gl.enableVertexAttribArray(world.aNormal);
-      gl.vertexAttribPointer(world.aNormal, 3, gl.FLOAT, false, 40, 12);
-      gl.enableVertexAttribArray(world.aColor);
-      gl.vertexAttribPointer(world.aColor, 3, gl.FLOAT, false, 40, 24);
-      gl.enableVertexAttribArray(world.aGlow);
-      gl.vertexAttribPointer(world.aGlow, 1, gl.FLOAT, false, 40, 36);
+      bindWorldVertices();
       gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
     }
 

@@ -1,8 +1,16 @@
-// The HUD and the three screens. Everything is DOM over the canvas: score, mined and placed counts,
-// the skyglass pips, the gravity readout, the hull bar, the hotbar, and the title, pause and end cards.
+// The HUD and the three screens. Everything is DOM over the canvas: score, mined and placed
+// counts, the skyglass pips, the gravity readout, the hull bar, the hotbar, and the title, pause
+// and end cards.
 import { BLOCKS, HOTBAR, MAX_HEALTH } from './config.js';
 
 const $ = (id) => document.getElementById(id);
+
+/** A block colour nudged lighter at the top and darker at the bottom, for the hotbar swatch. */
+function swatchGradient([r, g, b]) {
+  const light = `${r * 255 + 26},${g * 255 + 26},${b * 255 + 26}`;
+  const dark = `${r * 255 - 22},${g * 255 - 22},${b * 255 - 22}`;
+  return `linear-gradient(160deg, rgb(${light}), rgb(${dark}))`;
+}
 
 export function createHud() {
   const el = {
@@ -41,21 +49,25 @@ export function createHud() {
   const slots = HOTBAR.map((id, index) => {
     const slot = document.createElement('div');
     slot.className = 'slot';
+
     const key = document.createElement('span');
     key.className = 'key';
     key.textContent = String(index + 1);
+
     const swatch = document.createElement('div');
     swatch.className = 'swatch';
-    const [r, g, b] = BLOCKS[id].color;
-    swatch.style.background = `linear-gradient(160deg, rgb(${r * 255 + 26},${g * 255 + 26},${b * 255 + 26}), rgb(${r * 255 - 22},${g * 255 - 22},${b * 255 - 22}))`;
+    swatch.style.background = swatchGradient(BLOCKS[id].color);
+
     const count = document.createElement('div');
     count.className = 'count';
     count.textContent = '0';
+
     slot.append(key, swatch, count);
     el.hotbar.append(slot);
     return { slot, count };
   });
 
+  /** Rebuild the skyglass pips when a new world has a different shard count. */
   function setTotal(value) {
     if (value === total) return;
     total = value;
@@ -105,19 +117,19 @@ export function createHud() {
     el.placed.textContent = String(state.placed);
     el.crystalCount.textContent = `${state.crystals} / ${state.total}`;
     setTotal(state.total);
+
     const pips = el.pips.children;
     for (let i = 0; i < pips.length; i += 1) pips[i].classList.toggle('on', i < state.crystals);
 
-    const up = state.gravity < 0;
-    el.gravityBox.classList.toggle('up', up);
-    el.gravityBox.classList.toggle('down', !up);
-    el.gravityArrow.textContent = up ? '\u25B2' : '\u25BC';
-    el.gravityWord.textContent = up ? 'GRAVITY UP' : 'GRAVITY DOWN';
-    el.gravityHint.textContent = up ? 'G TO FALL DOWN' : 'G TO FALL UP';
+    const gravityUp = state.gravity < 0;
+    el.gravityBox.classList.toggle('up', gravityUp);
+    el.gravityBox.classList.toggle('down', !gravityUp);
+    el.gravityArrow.textContent = gravityUp ? '\u25B2' : '\u25BC';
+    el.gravityWord.textContent = gravityUp ? 'GRAVITY UP' : 'GRAVITY DOWN';
+    el.gravityHint.textContent = gravityUp ? 'G TO FALL DOWN' : 'G TO FALL UP';
 
     const hull = Math.max(0, Math.min(MAX_HEALTH, state.health));
-    const pct = (hull / MAX_HEALTH) * 100;
-    el.healthFill.style.width = `${pct}%`;
+    el.healthFill.style.width = `${(hull / MAX_HEALTH) * 100}%`;
     el.healthFill.classList.toggle('warn', hull < 62 && hull >= 32);
     el.healthFill.classList.toggle('crit', hull < 32);
     el.healthText.textContent = String(Math.ceil(hull));

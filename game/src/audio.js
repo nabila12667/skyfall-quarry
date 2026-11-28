@@ -1,11 +1,12 @@
-// Sound made on the spot with the Web Audio API: no files, no requests. Short oscillator blips for
-// mining and placing, a rising chime for skyglass, a long sweep when gravity turns over, and a low
-// growl while the void is eating the hull.
+// Sound made on the spot with the Web Audio API: no files, no requests. Short oscillator blips
+// for mining and placing, a rising chime for skyglass, a long sweep when gravity turns over, and
+// a low growl while the void is eating the hull.
 
 export function createAudio() {
   let ctx = null;
   let master = null;
 
+  /** Create (or wake) the audio graph. Must be called from a user gesture on most browsers. */
   function ensure() {
     if (!ctx) {
       const AudioCtor = window.AudioContext || window.webkitAudioContext;
@@ -19,15 +20,16 @@ export function createAudio() {
     return ctx;
   }
 
-  function tone(freq, to, duration, type, gain, delay = 0) {
+  /** One enveloped oscillator, optionally gliding from `from` to `to` hertz. */
+  function tone(from, to, duration, type, gain, delay = 0) {
     const ac = ensure();
     if (!ac) return;
     const start = ac.currentTime + delay;
     const osc = ac.createOscillator();
     const env = ac.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, start);
-    if (to && to !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(24, to), start + duration);
+    osc.frequency.setValueAtTime(from, start);
+    if (to && to !== from) osc.frequency.exponentialRampToValueAtTime(Math.max(24, to), start + duration);
     env.gain.setValueAtTime(0.0001, start);
     env.gain.exponentialRampToValueAtTime(gain, start + 0.01);
     env.gain.exponentialRampToValueAtTime(0.0001, start + duration);
@@ -37,13 +39,14 @@ export function createAudio() {
     osc.stop(start + duration + 0.03);
   }
 
+  /** A decaying burst of white noise through a lowpass, for thuds and grit. */
   function noise(duration, gain, cutoff) {
     const ac = ensure();
     if (!ac || !ac.createBuffer) return;
     const frames = Math.max(1, Math.floor(ac.sampleRate * duration));
     const buffer = ac.createBuffer(1, frames, ac.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < frames; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / frames);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < frames; i += 1) samples[i] = (Math.random() * 2 - 1) * (1 - i / frames);
     const source = ac.createBufferSource();
     source.buffer = buffer;
     const filter = ac.createBiquadFilter();

@@ -1,26 +1,28 @@
-// Keyboard and mouse: WASD walks, the mouse looks, left button mines, right button places, G flips
-// gravity, 1 to 4 pick a block. One-shot presses are latched until the loop takes them, so a quick
-// click between two frames is never lost.
-const MINE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight'];
-const CONTROL_KEYS = new Set([...MINE_KEYS, 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab']);
+// Keyboard and mouse: WASD walks, the mouse looks, left button mines, right button places, G
+// flips gravity, and 1 to 4 pick a block. One-shot presses are latched until the loop takes
+// them, so a quick click between two frames is never lost.
+const GAMEPLAY_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight'];
+const PREVENT_DEFAULT = new Set([
+  ...GAMEPLAY_KEYS, 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab',
+]);
 
 export function createInput(canvas, handlers) {
   const keys = new Set();
-  const look = { dx: 0, dy: 0 };
+  const pendingLook = { dx: 0, dy: 0 };
   let locked = false;
   let minePressed = false;
   let placePressed = false;
   let mineHeld = false;
   let placeHeld = false;
-  let pointerId = null;
+  let dragPointerId = null;
 
   window.addEventListener('keydown', (event) => {
     if (event.repeat) {
-      if (CONTROL_KEYS.has(event.code)) event.preventDefault();
+      if (PREVENT_DEFAULT.has(event.code)) event.preventDefault();
       return;
     }
     keys.add(event.code);
-    if (CONTROL_KEYS.has(event.code)) event.preventDefault();
+    if (PREVENT_DEFAULT.has(event.code)) event.preventDefault();
     if (event.code === 'KeyG') handlers.onFlip();
     if (event.code === 'KeyR') handlers.onRestart();
     if (/^Digit[1-4]$/.test(event.code)) handlers.onSlot(Number(event.code.slice(5)) - 1);
@@ -38,8 +40,8 @@ export function createInput(canvas, handlers) {
 
   window.addEventListener('mousemove', (event) => {
     if (!locked) return;
-    look.dx += event.movementX || 0;
-    look.dy += event.movementY || 0;
+    pendingLook.dx += event.movementX || 0;
+    pendingLook.dy += event.movementY || 0;
   });
 
   window.addEventListener('mousedown', (event) => {
@@ -69,17 +71,17 @@ export function createInput(canvas, handlers) {
   // Fallback for browsers or frames where pointer lock is unavailable: drag to look, click to play.
   canvas.addEventListener('pointerdown', (event) => {
     if (locked) return;
-    pointerId = event.pointerId;
-    canvas.setPointerCapture?.(pointerId);
+    dragPointerId = event.pointerId;
+    canvas.setPointerCapture?.(dragPointerId);
     handlers.onCanvasPress?.();
   });
   canvas.addEventListener('pointermove', (event) => {
-    if (locked || pointerId === null) return;
-    look.dx += event.movementX || 0;
-    look.dy += event.movementY || 0;
+    if (locked || dragPointerId === null) return;
+    pendingLook.dx += event.movementX || 0;
+    pendingLook.dy += event.movementY || 0;
   });
   canvas.addEventListener('pointerup', () => {
-    pointerId = null;
+    dragPointerId = null;
   });
 
   document.addEventListener('pointerlockchange', () => {
@@ -103,17 +105,20 @@ export function createInput(canvas, handlers) {
     releaseLock() {
       if (document.exitPointerLock) document.exitPointerLock();
     },
+    /** Take the mouse movement since the last frame and reset it. */
     takeLook() {
-      const taken = { dx: look.dx, dy: look.dy };
-      look.dx = 0;
-      look.dy = 0;
+      const taken = { dx: pendingLook.dx, dy: pendingLook.dy };
+      pendingLook.dx = 0;
+      pendingLook.dy = 0;
       return taken;
     },
+    /** Whether the mine button was clicked since the last frame. */
     takeMine() {
       const pressed = minePressed;
       minePressed = false;
       return pressed;
     },
+    /** Whether the place button was clicked since the last frame. */
     takePlace() {
       const pressed = placePressed;
       placePressed = false;
@@ -131,6 +136,7 @@ export function createInput(canvas, handlers) {
     get wantsJump() {
       return keys.has('Space');
     },
+    /** Forward and strafe as -1, 0 or 1 each. */
     axis() {
       let forward = 0;
       let strafe = 0;

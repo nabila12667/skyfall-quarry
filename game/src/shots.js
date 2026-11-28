@@ -1,6 +1,6 @@
-// The four staged scenes behind ?shot=title|play|twist|void. Each builds the same seeded world and
-// plays the real rules forward a little, then frames a camera: the title vista, a worked quarry face,
-// the overturned island with driftdust pouring upward, and the end card over the void.
+// The four staged scenes behind ?shot=title|play|twist|void. Each builds the same seeded world
+// and plays the real rules forward a little, then frames a camera: the title vista, a worked
+// quarry face, the overturned island with driftdust pouring upward, and the end card over the void.
 import { AIR, CHALK, DRIFT, OCHRE, PLAYER, SLATE, SKYGLASS } from './config.js';
 import { MODE_LOST, MODE_PLAY, MODE_TITLE } from './game.js';
 
@@ -23,16 +23,18 @@ function eyeOf(game) {
   return [body.x + PLAYER.width / 2, body.y + PLAYER.height - PLAYER.eye, body.z + PLAYER.width / 2];
 }
 
+/** Point the camera from `eye` at `target`, staying upright for whichever way gravity pulls. */
 function aimCamera(game, eye, target) {
   const dx = target[0] - eye[0];
   const dy = target[1] - eye[1];
   const dz = target[2] - eye[2];
-  const len = Math.hypot(dx, dy, dz) || 1;
+  const length = Math.hypot(dx, dy, dz) || 1;
   const upright = game.state.gravity > 0 ? 1 : -1;
-  game.camera.setPose(eye, Math.atan2(dx, dz), Math.asin(dy / len) * upright, upright > 0 ? 0 : Math.PI);
+  game.camera.setPose(eye, Math.atan2(dx, dz), Math.asin(dy / length) * upright, upright > 0 ? 0 : Math.PI);
 }
 
-function makePit(world, x, z, radius, depth) {
+/** Carve a square pit `depth` blocks into the top of the lower island. */
+function carvePit(world, x, z, radius, depth) {
   for (let dz = -radius; dz <= radius; dz += 1) {
     for (let dx = -radius; dx <= radius; dx += 1) {
       const top = lowerSurface(world, x + dx, z + dz);
@@ -63,7 +65,7 @@ function stagePlay(game, hud) {
   const pitZ = sz - 6;
 
   // A worked quarry face: a wide shallow pit, a chalk stair on the far lip, a slate pillar.
-  makePit(world, sx, pitZ, 3, 2);
+  carvePit(world, sx, pitZ, 3, 2);
   const rim = lowerSurface(world, sx, pitZ - 4);
   if (rim > 0) {
     world.set(sx, rim, pitZ - 4, SKYGLASS);
@@ -80,7 +82,7 @@ function stagePlay(game, hud) {
     world.set(sx - 5, pillar + 2, pitZ + 1, SLATE);
     world.set(sx - 6, pillar + 2, pitZ + 1, CHALK);
   }
-  // A drifdust spill at the near rim, ready to pour if gravity turns.
+  // A driftdust spill at the near rim, ready to pour if gravity turns.
   for (let i = 0; i < 4; i += 1) {
     const top = lowerSurface(world, sx - 2 + i, pitZ + 4);
     if (top > 0) world.set(sx - 2 + i, top, pitZ + 4, DRIFT);
@@ -107,11 +109,10 @@ function stagePlay(game, hud) {
 }
 
 function stageTwist(game, hud) {
-  const generated = game.reset(SHOT_SEED);
+  game.reset(SHOT_SEED);
   game.setMode(MODE_PLAY);
   game.forceGravity(-1);
   const world = game.world;
-  const shard = generated.shards.find((s) => s.upper && s.exposed) || generated.shards.find((s) => s.upper);
 
   // Stand on the nightmoss underside, feet up, head down, looking out across the gap.
   const px = 33;

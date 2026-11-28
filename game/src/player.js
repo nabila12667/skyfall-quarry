@@ -1,7 +1,10 @@
 // The digger: a small box that walks the grid, jumps away from whatever it is standing on, and is
-// stopped by solid blocks on each axis in turn. Gravity is a sign, so the same code holds it to a
-// floor or to a ceiling.
+// stopped by solid blocks one axis at a time. Gravity is just a sign, so the same code holds the
+// body to a floor or to a ceiling.
 import { PLAYER } from './config.js';
+
+/** The smallest gap kept between the body and a block face, so edges never count as overlaps. */
+const SKIN = 1e-4;
 
 export function createPlayer(world) {
   const body = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, onGround: false, walk: 0 };
@@ -18,12 +21,12 @@ export function createPlayer(world) {
   }
 
   function collidesAt(x, y, z) {
-    const x0 = Math.floor(x + 1e-4);
-    const x1 = Math.floor(x + PLAYER.width - 1e-4);
-    const y0 = Math.floor(y + 1e-4);
-    const y1 = Math.floor(y + PLAYER.height - 1e-4);
-    const z0 = Math.floor(z + 1e-4);
-    const z1 = Math.floor(z + PLAYER.width - 1e-4);
+    const x0 = Math.floor(x + SKIN);
+    const x1 = Math.floor(x + PLAYER.width - SKIN);
+    const y0 = Math.floor(y + SKIN);
+    const y1 = Math.floor(y + PLAYER.height - SKIN);
+    const z0 = Math.floor(z + SKIN);
+    const z1 = Math.floor(z + PLAYER.width - SKIN);
     for (let cy = y0; cy <= y1; cy += 1) {
       for (let cz = z0; cz <= z1; cz += 1) {
         for (let cx = x0; cx <= x1; cx += 1) {
@@ -36,31 +39,36 @@ export function createPlayer(world) {
 
   const collides = () => collidesAt(body.x, body.y, body.z);
 
-  function moveAxis(axis, delta, gravitySign) {
+  /** Move on one axis and undo the move if it lands inside rock; notes landings on gravity's side. */
+  function moveAlongAxis(axis, delta, gravitySign) {
     if (delta === 0) return;
     const key = axis === 0 ? 'x' : axis === 1 ? 'y' : 'z';
-    const before = body[key];
-    body[key] = before + delta;
+    const previous = body[key];
+    body[key] = previous + delta;
     if (!collides()) return;
-    body[key] = before;
+    body[key] = previous;
     if (axis === 1) {
       if (delta * gravitySign > 0) body.onGround = true;
       body.vy = 0;
-    } else if (axis === 0) body.vx = 0;
-    else body.vz = 0;
+    } else if (axis === 0) {
+      body.vx = 0;
+    } else {
+      body.vz = 0;
+    }
   }
 
   /**
-   * One step: `mx` and `mz` are the world-space walk direction (length at most 1), `jump` asks for
-   * a hop away from the current floor, and `gravitySign` is 1 for down, -1 for up.
+   * One step. `mx` and `mz` are the world-space walk direction (length at most 1), `jump` asks
+   * for a hop away from the current floor, and `gravitySign` is 1 for down, -1 for up.
    */
   function update(dt, mx, mz, jump, gravitySign, speed = PLAYER.speed) {
-    const walk = Math.hypot(mx, mz);
-    const targetX = walk > 1e-4 ? (mx / walk) * speed * Math.min(1, walk) : 0;
-    const targetZ = walk > 1e-4 ? (mz / walk) * speed * Math.min(1, walk) : 0;
+    const inputLength = Math.hypot(mx, mz);
+    const moving = inputLength > 1e-4;
+    const targetVx = moving ? (mx / inputLength) * speed * Math.min(1, inputLength) : 0;
+    const targetVz = moving ? (mz / inputLength) * speed * Math.min(1, inputLength) : 0;
     const grip = body.onGround ? 16 : 5;
-    body.vx += (targetX - body.vx) * Math.min(1, dt * grip);
-    body.vz += (targetZ - body.vz) * Math.min(1, dt * grip);
+    body.vx += (targetVx - body.vx) * Math.min(1, dt * grip);
+    body.vz += (targetVz - body.vz) * Math.min(1, dt * grip);
 
     if (jump && body.onGround) {
       body.vy = -gravitySign * PLAYER.jump;
@@ -70,24 +78,25 @@ export function createPlayer(world) {
     body.vy += gravitySign * PLAYER.gravity * dt;
     body.vy = Math.max(-PLAYER.maxFall, Math.min(PLAYER.maxFall, body.vy));
 
-    const stepDistance = Math.max(Math.abs(body.vx * dt), Math.abs(body.vy * dt), Math.abs(body.vz * dt));
-    const steps = Math.max(1, Math.min(20, Math.ceil(stepDistance / 0.09)));
-    const dx = (body.vx * dt) / steps;
-    const dy = (body.vy * dt) / steps;
-    const dz = (body.vz * dt) / steps;
+    // Sweep in small slices so a fast fall cannot tunnel through a block.
+    const furthest = Math.max(Math.abs(body.vx * dt), Math.abs(body.vy * dt), Math.abs(body.vz * dt));
+    const slices = Math.max(1, Math.min(20, Math.ceil(furthest / 0.09)));
+    const dx = (body.vx * dt) / slices;
+    const dy = (body.vy * dt) / slices;
+    const dz = (body.vz * dt) / slices;
     body.onGround = false;
-    for (let i = 0; i < steps; i += 1) {
-      moveAxis(0, dx, gravitySign);
-      moveAxis(2, dz, gravitySign);
-      moveAxis(1, dy, gravitySign);
+    for (let i = 0; i < slices; i += 1) {
+      moveAlongAxis(0, dx, gravitySign);
+      moveAlongAxis(2, dz, gravitySign);
+      moveAlongAxis(1, dy, gravitySign);
     }
 
     // If a block landed on top of us, climb out along the opposite of gravity.
     if (collides()) {
       for (let i = 1; i <= 30; i += 1) {
-        const y = body.y - gravitySign * i * 0.08;
-        if (!collidesAt(body.x, y, body.z)) {
-          body.y = y;
+        const liftedY = body.y - gravitySign * i * 0.08;
+        if (!collidesAt(body.x, liftedY, body.z)) {
+          body.y = liftedY;
           body.vy = 0;
           break;
         }

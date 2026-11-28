@@ -1,7 +1,7 @@
 // The rules of a run: mine the quarry, build with what you mine, flip gravity to reach the
-// upturned island, bring back all ten skyglass shards. The void outside the islands eats hull;
-// at zero the run is over. One step advances the loose blocks, the body, the crosshair target and
-// the score.
+// upturned island, and bring back all ten skyglass shards. The void outside the islands eats
+// hull; at zero the run is over. One step advances the loose blocks, the body, the crosshair
+// target and the score.
 import {
   AIR, BLOCKS, HOTBAR, MAX_HEALTH, MINE_INTERVAL, PLAYER, REACH, REGEN, SCORE_BLOCK,
   SCORE_CRYSTAL, SKYGLASS, START_SATCHEL, VOID_DAMAGE,
@@ -17,8 +17,11 @@ export const MODE_PAUSE = 'pause';
 export const MODE_WON = 'won';
 export const MODE_LOST = 'lost';
 
+/** The body counts as lost in the void outside this band of heights. */
 const VOID_LOW = 0.6;
 const VOID_HIGH = 67;
+/** A satchel stack never grows past this. */
+const STACK_LIMIT = 99;
 
 export function createGame() {
   const world = createWorld();
@@ -51,6 +54,7 @@ export function createGame() {
     events.push({ type, text });
   }
 
+  /** Grow a fresh world and put every run value back to its starting state. */
   function reset(seed) {
     state.seed = seed >>> 0;
     const generated = generateWorld(world, state.seed);
@@ -72,6 +76,7 @@ export function createGame() {
     });
     player.spawn(generated.spawn.x, generated.spawn.y + 0.05, generated.spawn.z);
 
+    // Face the nearest exposed shard on the upturned island, so the twist is in view at the start.
     const high = generated.shards.find((shard) => shard.upper);
     if (high) camera.yaw = Math.atan2(high.x - generated.spawn.x, high.z - generated.spawn.z);
     camera.pitch = 0.24;
@@ -107,12 +112,13 @@ export function createGame() {
   }
 
   function aim() {
-    const eye = camera.eye;
-    const dir = camera.forward;
-    target = world.raycast(eye[0], eye[1], eye[2], dir[0], dir[1], dir[2], REACH);
+    const [ex, ey, ez] = camera.eye;
+    const [dx, dy, dz] = camera.forward;
+    target = world.raycast(ex, ey, ez, dx, dy, dz, REACH);
     return target;
   }
 
+  /** Break the aimed block: score it, bank its drop, and count shards toward the run's goal. */
   function mineTarget() {
     if (!target) return false;
     const id = world.get(target.x, target.y, target.z);
@@ -125,13 +131,14 @@ export function createGame() {
       emit('crystal', `Skyglass recovered — ${state.crystals} of ${state.total}`);
     } else {
       const drop = BLOCKS[id].drop;
-      if (drop !== AIR) state.satchel[drop] = Math.min(99, (state.satchel[drop] || 0) + 1);
+      if (drop !== AIR) state.satchel[drop] = Math.min(STACK_LIMIT, (state.satchel[drop] || 0) + 1);
       state.score += SCORE_BLOCK;
       emit('mine');
     }
     return true;
   }
 
+  /** Put the selected block against the aimed face, if there is one and the cell is free. */
   function placeTarget() {
     if (!target) return false;
     const id = HOTBAR[state.slot];
@@ -139,10 +146,11 @@ export function createGame() {
       emit('empty');
       return false;
     }
+    // A zero normal means the ray began inside a block; there is no face to build against.
+    if (target.nx === 0 && target.ny === 0 && target.nz === 0) return false;
     const x = target.x + target.nx;
     const y = target.y + target.ny;
     const z = target.z + target.nz;
-    if (target.nx === 0 && target.ny === 0 && target.nz === 0) return false;
     if (y < 0 || y >= world.height) return false;
     if (world.get(x, y, z) !== AIR) return false;
     if (player.overlapsCell(x, y, z)) return false;
@@ -169,10 +177,10 @@ export function createGame() {
 
     const forward = camera.walkingForward();
     const right = camera.walkingRight();
-    const mx = forward[0] * controls.forward + right[0] * controls.strafe;
-    const mz = forward[2] * controls.forward + right[2] * controls.strafe;
+    const moveX = forward[0] * controls.forward + right[0] * controls.strafe;
+    const moveZ = forward[2] * controls.forward + right[2] * controls.strafe;
     const speed = controls.sprint ? PLAYER.sprint : PLAYER.speed;
-    player.update(dt, mx, mz, controls.jump, state.gravity, speed);
+    player.update(dt, moveX, moveZ, controls.jump, state.gravity, speed);
     camera.update(dt, player, state.gravity);
 
     world.settle(dt, state.gravity, dustClock);
@@ -183,8 +191,8 @@ export function createGame() {
     }
     if (controls.place) placeTarget();
 
-    const y = player.body.y;
-    state.inVoid = y < VOID_LOW || y > VOID_HIGH;
+    const bodyY = player.body.y;
+    state.inVoid = bodyY < VOID_LOW || bodyY > VOID_HIGH;
     if (state.inVoid) {
       state.health -= VOID_DAMAGE * dt;
       if (!state.wasInVoid) emit('void', 'The void is eating your hull — flip gravity!');
