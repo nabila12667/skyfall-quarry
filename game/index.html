@@ -7,32 +7,32 @@
 <link rel="icon" href="data:,">
 <style>
   :root {
-    --deep: #05080d;
-    --ink: #0a0f16;
-    --glass: rgba(10, 16, 24, 0.72);
-    --glass-solid: rgba(10, 16, 24, 0.94);
-    --hairline: rgba(190, 220, 255, 0.16);
+    --night: #05080d;
+    --panel: rgba(10, 16, 24, 0.74);
+    --line: rgba(190, 220, 255, 0.16);
     --text: #e8eef6;
-    --dim: #8fa2b6;
+    --muted: #8fa2b6;
     --amber: #f0b169;
-    --teal: #7fe9e0;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-    --display: "Arial Narrow", "Helvetica Neue", system-ui, sans-serif;
-    --body: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mint: #7fe9e0;
+    --code: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --title: "Arial Narrow", "Helvetica Neue", system-ui, sans-serif;
+    --prose: system-ui, -apple-system, "Segoe UI", sans-serif;
   }
 
   * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--deep); }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--night); }
   body {
-    font-family: var(--mono);
+    font-family: var(--code);
     color: var(--text);
     -webkit-font-smoothing: antialiased;
   }
-  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: default; }
+
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   body.playing #view { cursor: none; }
   .hidden { display: none !important; }
+
   kbd {
-    font-family: var(--mono);
+    font-family: var(--code);
     font-size: 10px;
     letter-spacing: 0.08em;
     white-space: nowrap;
@@ -42,7 +42,7 @@
     padding: 3px 6px;
   }
 
-  /* ---------------- in-run HUD ---------------- */
+  /* ------------------------------ in-run HUD ------------------------------ */
   #hud {
     position: fixed;
     inset: 0;
@@ -57,20 +57,14 @@
     font-size: 10px;
     letter-spacing: 0.22em;
     text-transform: uppercase;
-    color: var(--dim);
+    color: var(--muted);
   }
   .score { font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: 0.04em; color: #fff; }
-  .tally {
-    display: flex;
-    gap: 10px;
-    align-items: baseline;
-    font-size: 12px;
-    color: #cfdae7;
-  }
+  .tally { display: flex; gap: 10px; align-items: baseline; font-size: 12px; color: #cfdae7; }
   .tally .caption { min-width: 52px; }
-  #mined, #placed { color: #fff; font-variant-numeric: tabular-nums; }
+  #mined-value, #placed-value { color: #fff; font-variant-numeric: tabular-nums; }
 
-  #hud-goal {
+  #goal {
     position: absolute;
     top: 22px;
     left: 50%;
@@ -84,10 +78,10 @@
     align-items: baseline;
     font-size: 11px;
     letter-spacing: 0.18em;
-    color: var(--dim);
+    color: var(--muted);
   }
-  .goal-top b { color: var(--teal); font-weight: 600; letter-spacing: 0.08em; }
-  #crystal-pips { display: flex; gap: 4px; margin-top: 7px; justify-content: center; }
+  .goal-top b { color: var(--mint); font-weight: 600; letter-spacing: 0.08em; }
+  #shard-pips { display: flex; gap: 4px; margin-top: 7px; justify-content: center; }
   .pip {
     width: 100%;
     height: 7px;
@@ -100,22 +94,22 @@
     box-shadow: 0 0 8px rgba(90, 230, 230, 0.55);
   }
 
-  #gravity-box {
+  #gravity-card {
     display: flex;
     align-items: center;
     gap: 10px;
     padding: 8px 12px;
-    border: 1px solid var(--hairline);
-    background: var(--glass);
+    border: 1px solid var(--line);
+    background: var(--panel);
   }
-  #gravity-box.down { border-color: rgba(240, 177, 105, 0.45); }
-  #gravity-box.up { border-color: rgba(127, 233, 224, 0.55); }
-  #gravity-arrow { font-size: 20px; line-height: 1; color: var(--amber); }
-  #gravity-box.up #gravity-arrow { color: var(--teal); }
-  #gravity-word { font-size: 13px; font-weight: 700; letter-spacing: 0.24em; color: #fff; }
-  #gravity-hint { font-size: 9px; letter-spacing: 0.16em; color: var(--dim); }
+  #gravity-card.down { border-color: rgba(240, 177, 105, 0.45); }
+  #gravity-card.up { border-color: rgba(127, 233, 224, 0.55); }
+  #gravity-glyph { font-size: 20px; line-height: 1; color: var(--amber); }
+  #gravity-card.up #gravity-glyph { color: var(--mint); }
+  #gravity-label { font-size: 13px; font-weight: 700; letter-spacing: 0.24em; color: #fff; }
+  #gravity-hint { font-size: 9px; letter-spacing: 0.16em; color: var(--muted); }
 
-  #health-box { width: 190px; margin-top: 2px; }
+  #hull-box { width: 190px; margin-top: 2px; }
   .bar {
     height: 8px;
     width: 100%;
@@ -123,25 +117,25 @@
     background: rgba(255, 255, 255, 0.10);
     border: 1px solid rgba(255, 255, 255, 0.14);
   }
-  #health-fill {
+  #hull-fill {
     height: 100%;
     width: 100%;
     background: linear-gradient(90deg, #66e0c0, #9ff0cf);
     transition: width 0.12s linear, background 0.2s;
   }
-  #health-fill.warn { background: linear-gradient(90deg, #ffb15e, #ffd08a); }
-  #health-fill.crit { background: linear-gradient(90deg, #ff5b4d, #ff8a72); }
+  #hull-fill.warn { background: linear-gradient(90deg, #ffb15e, #ffd08a); }
+  #hull-fill.crit { background: linear-gradient(90deg, #ff5b4d, #ff8a72); }
   .hull-row {
     display: flex;
     justify-content: space-between;
     margin-top: 5px;
     font-size: 10px;
     letter-spacing: 0.18em;
-    color: var(--dim);
+    color: var(--muted);
   }
   .hull-row b { color: #fff; font-weight: 600; }
 
-  #crosshair {
+  #reticle {
     position: absolute;
     left: 50%;
     top: 50%;
@@ -149,33 +143,32 @@
     height: 22px;
     transform: translate(-50%, -50%);
   }
-  #crosshair::before, #crosshair::after {
+  #reticle::before, #reticle::after {
     content: "";
     position: absolute;
     background: rgba(255, 255, 255, 0.82);
     box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
   }
-  #crosshair::before { left: 50%; top: 0; width: 1px; height: 7px; transform: translateX(-50%); }
-  #crosshair::after { left: 0; top: 50%; width: 7px; height: 1px; transform: translateY(-50%); }
-  #crosshair i {
+  #reticle::before { left: 50%; top: 0; width: 1px; height: 7px; transform: translateX(-50%); }
+  #reticle::after { left: 0; top: 50%; width: 7px; height: 1px; transform: translateY(-50%); }
+  #reticle i {
     position: absolute;
     left: 50%;
     top: 50%;
     width: 3px;
     height: 3px;
-    background: var(--teal);
+    background: var(--mint);
     transform: translate(-50%, -50%) rotate(45deg);
   }
-  #crosshair.hot i { background: var(--amber); }
+  #reticle.hot i { background: var(--amber); }
 
-  #hotbar {
+  #belt {
     position: absolute;
     left: 50%;
     bottom: 22px;
     transform: translateX(-50%);
     display: flex;
     gap: 8px;
-    pointer-events: none;
   }
   .slot {
     position: relative;
@@ -193,14 +186,14 @@
     border-color: var(--amber);
     box-shadow: inset 0 0 0 1px rgba(240, 177, 105, 0.35);
   }
-  .slot .swatch {
+  .slot-chip {
     width: 26px;
     height: 26px;
     border: 1px solid rgba(0, 0, 0, 0.35);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
   }
-  .slot .count { font-size: 10px; letter-spacing: 0.06em; color: #dfe9f4; }
-  .slot .key { position: absolute; top: 3px; left: 5px; font-size: 9px; color: var(--dim); }
+  .slot-count { font-size: 10px; letter-spacing: 0.06em; color: #dfe9f4; }
+  .slot-key { position: absolute; top: 3px; left: 5px; font-size: 9px; color: var(--muted); }
 
   #hud-actions {
     position: absolute;
@@ -217,18 +210,18 @@
     align-items: center;
     gap: 8px;
     padding: 9px 14px;
-    font-family: var(--mono);
+    font-family: var(--code);
     font-size: 11px;
     letter-spacing: 0.14em;
     color: var(--text);
-    background: var(--glass);
-    border: 1px solid var(--hairline);
+    background: var(--panel);
+    border: 1px solid var(--line);
     cursor: pointer;
   }
   .hud-btn:hover { color: #fff; border-color: var(--amber); background: rgba(30, 40, 54, 0.9); }
-  .hud-btn kbd { font-size: 9px; padding: 1px 4px; color: var(--dim); border-color: rgba(255, 255, 255, 0.2); }
+  .hud-btn kbd { font-size: 9px; padding: 1px 4px; color: var(--muted); border-color: rgba(255, 255, 255, 0.2); }
   #flip-button { border-color: rgba(127, 233, 224, 0.35); }
-  #flip-button:hover { border-color: var(--teal); }
+  #flip-button:hover { border-color: var(--mint); }
 
   #toast {
     position: absolute;
@@ -240,7 +233,7 @@
     letter-spacing: 0.12em;
     color: #fff;
     background: rgba(8, 13, 20, 0.78);
-    border: 1px solid var(--hairline);
+    border: 1px solid var(--line);
     opacity: 0;
     transition: opacity 0.25s;
   }
@@ -256,7 +249,7 @@
   }
   #vignette.hurt { opacity: 1; }
 
-  /* ---------------- cards ---------------- */
+  /* -------------------------------- cards -------------------------------- */
   .screen {
     position: fixed;
     inset: 0;
@@ -271,7 +264,7 @@
     max-height: 92vh;
     overflow: auto;
     padding: 40px 44px 34px;
-    border: 1px solid var(--hairline);
+    border: 1px solid var(--line);
     background: linear-gradient(180deg, rgba(14, 21, 32, 0.94), rgba(8, 12, 19, 0.96));
     box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6);
   }
@@ -280,11 +273,11 @@
     font-size: 10px;
     letter-spacing: 0.34em;
     text-transform: uppercase;
-    color: var(--teal);
+    color: var(--mint);
   }
   h1 {
     margin: 0 0 18px;
-    font-family: var(--display);
+    font-family: var(--title);
     font-size: 82px;
     font-weight: 800;
     line-height: 0.86;
@@ -296,7 +289,7 @@
   .lede {
     max-width: 62ch;
     margin: 0 0 20px;
-    font-family: var(--body);
+    font-family: var(--prose);
     font-size: 16px;
     line-height: 1.6;
     color: #c3d0de;
@@ -313,7 +306,7 @@
   .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
   .action {
     padding: 14px 30px;
-    font-family: var(--mono);
+    font-family: var(--code);
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.2em;
@@ -327,7 +320,7 @@
     font-weight: 500;
     color: var(--text);
     background: transparent;
-    border: 1px solid var(--hairline);
+    border: 1px solid var(--line);
   }
   .action.ghost:hover { color: #fff; border-color: var(--amber); }
   .foot {
@@ -337,8 +330,8 @@
     color: #7f90a3;
   }
 
-  #screen-title { justify-content: flex-start; padding: 0 clamp(24px, 6vw, 88px); }
-  #screen-title .panel {
+  #screen-intro { justify-content: flex-start; padding: 0 clamp(24px, 6vw, 88px); }
+  #screen-intro .panel {
     width: min(640px, 50vw);
     max-height: 100vh;
     overflow: visible;
@@ -347,7 +340,7 @@
     border: 0;
     box-shadow: none;
   }
-  #screen-title h1 { font-size: clamp(56px, 7vw, 88px); }
+  #screen-intro h1 { font-size: clamp(56px, 7vw, 88px); }
 
   .stat-grid {
     display: grid;
@@ -360,60 +353,60 @@
     font-size: 9px;
     letter-spacing: 0.2em;
     text-transform: uppercase;
-    color: var(--dim);
+    color: var(--muted);
   }
   .stat .v { font-size: 26px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
-  #end-title {
+  #final-heading {
     margin: 0 0 8px;
-    font-family: var(--display);
+    font-family: var(--title);
     font-size: 56px;
     line-height: 1;
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
-  #end-sub {
+  #final-lede {
     max-width: 60ch;
     margin: 0 0 6px;
-    font-family: var(--body);
+    font-family: var(--prose);
     font-size: 15px;
     line-height: 1.55;
     color: #b9c7d6;
   }
-  .rule { height: 1px; margin: 22px 0; border: 0; background: var(--hairline); }
+  .rule { height: 1px; margin: 22px 0; border: 0; background: var(--line); }
 </style>
 </head>
 <body>
-<canvas id="view" aria-label="Skyfall Quarry: a voxel quarry that hangs in the sky, where gravity can be flipped"></canvas>
+<canvas id="view" aria-label="Skyfall Quarry: a voxel quarry hanging in the sky, where gravity can be flipped"></canvas>
 
 <div id="hud" class="hidden">
   <div class="corner" id="hud-left">
     <div class="caption">Score</div>
-    <div class="score" id="score">0</div>
-    <div class="tally"><span class="caption">Mined</span><span id="mined">0</span></div>
-    <div class="tally"><span class="caption">Placed</span><span id="placed">0</span></div>
+    <div class="score" id="score-value">0</div>
+    <div class="tally"><span class="caption">Mined</span><span id="mined-value">0</span></div>
+    <div class="tally"><span class="caption">Placed</span><span id="placed-value">0</span></div>
   </div>
 
-  <div id="hud-goal">
-    <div class="goal-top"><span>SKYGLASS</span><b id="crystal-count">0 / 10</b></div>
-    <div id="crystal-pips"></div>
+  <div id="goal">
+    <div class="goal-top"><span>SKYGLASS</span><b id="shard-count">0 / 10</b></div>
+    <div id="shard-pips"></div>
   </div>
 
   <div class="corner right" id="hud-right">
-    <div id="gravity-box" class="down">
-      <span id="gravity-arrow">&#9660;</span>
+    <div id="gravity-card" class="down">
+      <span id="gravity-glyph">&#9660;</span>
       <div>
-        <div id="gravity-word">GRAVITY DOWN</div>
+        <div id="gravity-label">GRAVITY DOWN</div>
         <div id="gravity-hint">G TO FLIP</div>
       </div>
     </div>
-    <div id="health-box">
-      <div class="bar"><div id="health-fill"></div></div>
-      <div class="hull-row"><span>HULL</span><b id="health-text">100</b></div>
+    <div id="hull-box">
+      <div class="bar"><div id="hull-fill"></div></div>
+      <div class="hull-row"><span>HULL</span><b id="hull-number">100</b></div>
     </div>
   </div>
 
-  <div id="crosshair"><i></i></div>
-  <div id="hotbar"></div>
+  <div id="reticle"><i></i></div>
+  <div id="belt"></div>
 
   <div id="hud-actions">
     <button id="flip-button" class="hud-btn" type="button">FLIP <kbd>G</kbd></button>
@@ -424,30 +417,30 @@
 
 <div id="vignette"></div>
 
-<section id="screen-title" class="screen">
+<section id="screen-intro" class="screen">
   <div class="panel">
     <div class="eyebrow">A gravity-flipped voxel sandbox</div>
     <h1>Skyfall<br><span>Quarry</span></h1>
-    <p class="lede">Two islands hang in the dusk: the quarry under your boots, and its upturned twin above your head. Ten skyglass shards are buried between them. Cut the stone, raise your own ledges — and when the rock runs out, flip gravity and fall upward.</p>
+    <p class="lede" id="intro-lede">Two islands hang in the dusk: the quarry under your boots, and its upturned twin above your head. Ten skyglass shards are buried between them. Cut the stone, raise your own ledges — and when the rock runs out, flip gravity and fall upward.</p>
     <div class="controls">
       <div><kbd>W A S D</kbd> walk across the quarry</div>
       <div><kbd>Mouse</kbd> look around</div>
       <div><kbd>Left click</kbd> mine the block you aim at</div>
       <div><kbd>Right click</kbd> place the selected block</div>
       <div><kbd>G</kbd> flip gravity</div>
-      <div><kbd>1 – 4</kbd> pick clay, slate, chalk or driftdust</div>
+      <div><kbd>1 – 4</kbd> pick clay, shale, chalk or driftdust</div>
       <div><kbd>Space</kbd> jump</div>
       <div><kbd>Shift</kbd> sprint</div>
     </div>
     <div class="actions">
-      <button id="start-button" class="action" type="button">Enter the quarry</button>
-      <button id="reset-best" class="action ghost" type="button">Clear best score</button>
+      <button id="play-button" class="action" type="button">Enter the quarry</button>
+      <button id="clear-best" class="action ghost" type="button">Clear best score</button>
     </div>
     <p class="foot">Mining adds score and blocks to your satchel. Skyglass glows in the dark. Fall off the edge and the void eats your hull — flip gravity to fall back to safety.</p>
   </div>
 </section>
 
-<section id="screen-pause" class="screen hidden">
+<section id="screen-break" class="screen hidden">
   <div class="panel" style="width:min(520px,92vw)">
     <div class="eyebrow">Paused</div>
     <h1 style="font-size:52px">Hold<br>still</h1>
@@ -460,23 +453,23 @@
   </div>
 </section>
 
-<section id="screen-end" class="screen hidden">
+<section id="screen-final" class="screen hidden">
   <div class="panel" style="width:min(760px,92vw)">
-    <div class="eyebrow" id="end-eyebrow">Run over</div>
-    <h2 id="end-title">Lost to the void</h2>
-    <p id="end-sub">The void drained your hull.</p>
+    <div class="eyebrow" id="final-eyebrow">Run over</div>
+    <h2 id="final-heading">Lost to the void</h2>
+    <p id="final-lede">The void drained your hull.</p>
     <div class="stat-grid">
-      <div class="stat"><div class="k">Score</div><div class="v" id="end-score">0</div></div>
-      <div class="stat"><div class="k">Skyglass</div><div class="v" id="end-crystals">0 / 10</div></div>
-      <div class="stat"><div class="k">Blocks mined</div><div class="v" id="end-mined">0</div></div>
-      <div class="stat"><div class="k">Time</div><div class="v" id="end-time">0:00</div></div>
+      <div class="stat"><div class="k">Score</div><div class="v" id="final-score">0</div></div>
+      <div class="stat"><div class="k">Skyglass</div><div class="v" id="final-shards">0 / 10</div></div>
+      <div class="stat"><div class="k">Blocks mined</div><div class="v" id="final-mined">0</div></div>
+      <div class="stat"><div class="k">Time</div><div class="v" id="final-clock">0:00</div></div>
     </div>
     <hr class="rule">
     <div class="actions">
       <button id="retry-button" class="action" type="button">Mine again</button>
-      <button id="end-title-button" class="action ghost" type="button">Title screen</button>
+      <button id="title-button" class="action ghost" type="button">Title screen</button>
     </div>
-    <p class="foot" id="end-best"></p>
+    <p class="foot" id="final-best"></p>
   </div>
 </section>
 

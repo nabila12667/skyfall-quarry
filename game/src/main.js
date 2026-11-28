@@ -1,31 +1,32 @@
-// main.js — boot, the frame loop and the wiring between modules.
+// main.js — boot, the frame loop, and the wiring between modules.
 //
-// The loop reads input, advances the run, paints the frame and refreshes the HUD. Title, play,
-// pause, win and lost all share it. A ?shot=title|play|twist|void query stages a scene and sets
-// window.__shotReady for the screenshot harness instead of starting the loop.
-import { BEST_KEY } from './palette.js';
-import { createSfx } from './sfx.js';
-import { createPanel } from './panel.js';
-import { createKeys } from './keys.js';
-import { createRenderer } from './gl.js';
-import { createRun, MODE } from './run.js';
-import { stageShot } from './scenes.js';
+// One loop serves title, play, pause, win and lose. It reads input, advances the session, paints
+// the frame and refreshes the HUD. A ?shot=title|play|twist|void query instead stages a scene and
+// raises window.__shotReady for the screenshot harness.
 
-const query = new URLSearchParams(window.location.search);
-const shot = query.get('shot');
-const seedArg = Number.parseInt(query.get('seed') ?? '', 10);
-const titleSeed = Number.isInteger(seedArg) ? seedArg : (Math.random() * 0xffffffff) >>> 0;
+import { SAVE_KEY } from './tuning.js';
+import { createAudio } from './audio.js';
+import { createHud } from './hud.js';
+import { createInput } from './input.js';
+import { createStage } from './gfx.js';
+import { createSession, PHASE } from './session.js';
+import { stageScene } from './diorama.js';
+
+const params = new URLSearchParams(window.location.search);
+const shot = params.get('shot');
+const seeded = Number.parseInt(params.get('seed') ?? '', 10);
+const titleSeed = Number.isInteger(seeded) ? seeded : (Math.random() * 0xffffffff) >>> 0;
 
 const canvas = document.getElementById('view');
-const run = createRun();
-const panel = createPanel();
-const sfx = createSfx();
+const session = createSession();
+const hud = createHud();
+const audio = createAudio();
 
-let renderer = null;
+let stage = null;
 try {
-  renderer = createRenderer(canvas);
+  stage = createStage(canvas);
 } catch (error) {
-  const lede = document.querySelector('#screen-title .lede');
+  const lede = document.getElementById('intro-lede');
   if (lede) {
     lede.textContent = `This game needs WebGL, and the browser refused to start it: ${error.message}`;
   }
@@ -34,146 +35,146 @@ try {
 let best = readBest();
 let clock = 0;
 let hurtBeat = 0;
-let shownMode = null;
+let shownPhase = null;
 let lastFrame = performance.now();
 
 function readBest() {
   try {
-    return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0;
+    return Number.parseInt(window.localStorage.getItem(SAVE_KEY) ?? '0', 10) || 0;
   } catch {
     return 0;
   }
 }
 
-function writeBest(value) {
+function saveBest(value) {
   try {
-    window.localStorage.setItem(BEST_KEY, String(value));
+    window.localStorage.setItem(SAVE_KEY, String(value));
   } catch {
-    // Storage is off: the best score lasts only as long as this visit.
+    // Storage is off; the best score only lasts as long as this visit.
   }
 }
 
-/** Hold the title camera beside the panel, looking across both islands. */
+/** Hold the title camera beside the card, looking across both islands. */
 function titlePose() {
-  const body = run.player.body;
+  const body = session.avatar.body;
   const eye = [body.x - 27, body.y + 13, body.z + 26];
   const focus = [body.x + 2, body.y + 14, body.z - 2];
   const dx = focus[0] - eye[0];
   const dy = focus[1] - eye[1];
   const dz = focus[2] - eye[2];
   const length = Math.hypot(dx, dy, dz);
-  run.lens.setPose(eye, Math.atan2(dx, dz) + 0.42, Math.asin(dy / length) - 0.06, 0);
+  session.view.pose(eye, Math.atan2(dx, dz) + 0.42, Math.asin(dy / length) - 0.06, 0);
 }
 
 function beginRun() {
-  sfx.ensure();
-  run.start((Math.random() * 0xffffffff) >>> 0);
-  panel.setTotal(run.state.total);
-  panel.showScreen(null);
-  panel.setHudVisible(true);
+  audio.ensure();
+  session.start((Math.random() * 0xffffffff) >>> 0);
+  hud.setTotal(session.state.total);
+  hud.setScreen(null);
+  hud.setVisible(true);
   document.body.classList.add('playing');
-  keys.requestLock();
+  input.requestLock();
 }
 
 function backToTitle() {
-  run.reset(titleSeed);
-  run.setMode(MODE.title);
+  session.reset(titleSeed);
+  session.setPhase(PHASE.title);
   titlePose();
-  syncMode();
+  syncPhase();
 }
 
 function setPaused(paused) {
-  if (paused && run.state.mode === MODE.play) {
-    run.setMode(MODE.pause);
-    keys.releaseLock();
-  } else if (!paused && run.state.mode === MODE.pause) {
-    run.setMode(MODE.play);
-    keys.requestLock();
+  if (paused && session.state.phase === PHASE.play) {
+    session.setPhase(PHASE.paused);
+    input.releaseLock();
+  } else if (!paused && session.state.phase === PHASE.paused) {
+    session.setPhase(PHASE.play);
+    input.requestLock();
   }
 }
 
-const keys = createKeys(canvas, {
+const input = createInput(canvas, {
   onFlip() {
-    if (run.state.mode === MODE.play) run.flip();
+    if (session.state.phase === PHASE.play) session.flip();
   },
   onRestart() {
-    if (run.state.mode !== MODE.title) beginRun();
+    if (session.state.phase !== PHASE.title) beginRun();
   },
   onSlot(index) {
-    if (run.state.mode === MODE.play) run.choose(index);
+    if (session.state.phase === PHASE.play) session.choose(index);
   },
   onWheel(delta) {
-    if (run.state.mode === MODE.play) run.scroll(delta);
+    if (session.state.phase === PHASE.play) session.scroll(delta);
   },
   onLockChange(locked) {
-    if (!locked && run.state.mode === MODE.play) {
-      run.setMode(MODE.pause);
-      syncMode();
+    if (!locked && session.state.phase === PHASE.play) {
+      session.setPhase(PHASE.paused);
+      syncPhase();
     }
   },
   onCanvasPress() {
-    if (run.state.mode === MODE.play) keys.requestLock();
+    if (session.state.phase === PHASE.play) input.requestLock();
   },
 });
 
-/** Show the screen and HUD state that belongs to the run's current mode. */
-function syncMode() {
-  const mode = run.state.mode;
-  if (mode === shownMode) return;
-  shownMode = mode;
+/** Show the screen and HUD state that belongs to the session's current phase. */
+function syncPhase() {
+  const phase = session.state.phase;
+  if (phase === shownPhase) return;
+  shownPhase = phase;
 
-  if (mode === MODE.play) {
-    panel.showScreen(null);
-    panel.setHudVisible(true);
+  if (phase === PHASE.play) {
+    hud.setScreen(null);
+    hud.setVisible(true);
     document.body.classList.add('playing');
-  } else if (mode === MODE.pause) {
-    panel.showScreen('pause');
-    panel.setHudVisible(true);
+  } else if (phase === PHASE.paused) {
+    hud.setScreen('break');
+    hud.setVisible(true);
     document.body.classList.remove('playing');
-  } else if (mode === MODE.title) {
-    panel.showScreen('title');
-    panel.setHudVisible(false);
+  } else if (phase === PHASE.title) {
+    hud.setScreen('intro');
+    hud.setVisible(false);
     document.body.classList.remove('playing');
   } else {
-    if (run.state.score > best) {
-      best = run.state.score;
-      writeBest(best);
+    if (session.state.score > best) {
+      best = session.state.score;
+      saveBest(best);
     }
-    panel.setHudVisible(false);
-    panel.showEnd(mode === MODE.won ? 'won' : 'lost', run.state, best);
+    hud.setVisible(false);
+    hud.showFinal(phase === PHASE.won ? 'won' : 'lost', session.state, best);
     document.body.classList.remove('playing');
-    keys.releaseLock();
+    input.releaseLock();
   }
 }
 
-/** Turn one run event into sound and a line of feedback. */
+/** Turn one session event into sound and a line of feedback. */
 function react(event) {
   switch (event.type) {
     case 'mine':
-      sfx.mine();
+      audio.mine();
       break;
     case 'place':
-      sfx.place();
+      audio.place();
       break;
     case 'crystal':
-      sfx.crystal();
-      panel.toast(event.text);
+      audio.crystal();
+      hud.flash(event.text);
       break;
     case 'flip':
-      sfx.flip();
-      panel.toast(event.text);
+      audio.flip();
+      hud.flash(event.text);
       break;
     case 'void':
-      panel.toast(event.text);
+      hud.flash(event.text);
       break;
     case 'empty':
-      panel.toast('No blocks of that kind left — mine some more');
+      hud.flash('No blocks of that kind left — mine some more');
       break;
     case 'win':
-      sfx.win();
+      audio.win();
       break;
     case 'lose':
-      sfx.lose();
+      audio.lose();
       break;
     default:
       break;
@@ -187,87 +188,87 @@ function frame(now) {
   lastFrame = now;
   clock += dt;
 
-  const mode = run.state.mode;
-  if (mode === MODE.play) {
-    const axes = keys.axis();
-    run.update(dt, {
-      look: keys.takeLook(),
+  const phase = session.state.phase;
+  if (phase === PHASE.play) {
+    const axes = input.axis();
+    session.update(dt, {
+      look: input.takeLook(),
       forward: axes.forward,
       strafe: axes.strafe,
-      jump: keys.wantsJump,
-      sprint: keys.sprinting,
-      mine: keys.takeMine() || keys.mining,
-      place: keys.takePlace(),
+      jump: input.wantsJump,
+      sprint: input.sprinting,
+      mine: input.takeMine() || input.mining,
+      place: input.takePlace(),
     });
 
-    if (run.state.inVoid) {
+    if (session.state.inVoid) {
       hurtBeat += dt;
       if (hurtBeat > 0.85) {
         hurtBeat = 0;
-        sfx.hurt();
+        audio.hurt();
       }
     } else {
       hurtBeat = 0;
     }
   } else {
     // Drop look and clicks that arrived while a card was up.
-    keys.takeLook();
-    keys.takeMine();
-    keys.takePlace();
+    input.takeLook();
+    input.takeMine();
+    input.takePlace();
   }
 
-  for (const event of run.drainEvents()) react(event);
-  syncMode();
+  for (const event of session.drainEvents()) react(event);
+  syncPhase();
 
-  if (renderer) {
-    renderer.draw({
-      lens: run.lens,
-      grid: run.grid,
-      target: mode === MODE.play ? run.target : null,
-      clock,
+  if (stage) {
+    stage.paint({
+      view: session.view,
+      volume: session.volume,
+      target: phase === PHASE.play ? session.target : null,
+      time: clock,
     });
   }
-  if (mode === MODE.play || mode === MODE.pause) {
-    panel.update(run.state, dt, mode === MODE.play && Boolean(run.target));
+  if (phase === PHASE.play || phase === PHASE.paused) {
+    hud.refresh(session.state, dt, phase === PHASE.play && Boolean(session.target));
   }
 }
 
-document.getElementById('start-button').addEventListener('click', beginRun);
+document.getElementById('play-button').addEventListener('click', beginRun);
 document.getElementById('retry-button').addEventListener('click', beginRun);
 document.getElementById('resume-button').addEventListener('click', () => setPaused(false));
 document.getElementById('pause-restart').addEventListener('click', beginRun);
 document.getElementById('restart-button').addEventListener('click', beginRun);
-document.getElementById('flip-button').addEventListener('click', () => run.flip());
-document.getElementById('end-title-button').addEventListener('click', backToTitle);
-document.getElementById('reset-best').addEventListener('click', () => {
+document.getElementById('flip-button').addEventListener('click', () => session.flip());
+document.getElementById('title-button').addEventListener('click', backToTitle);
+document.getElementById('clear-best').addEventListener('click', () => {
   best = 0;
-  writeBest(0);
-  panel.toast('Best score cleared');
+  saveBest(0);
+  hud.flash('Best score cleared');
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && run.state.mode === MODE.play) {
-    run.setMode(MODE.pause);
-    keys.releaseLock();
-    syncMode();
+  if (document.hidden && session.state.phase === PHASE.play) {
+    session.setPhase(PHASE.paused);
+    input.releaseLock();
+    syncPhase();
   }
 });
 
 // A first world, so the title card hangs over a real quarry.
-run.reset(titleSeed);
-run.setMode(MODE.title);
+session.reset(titleSeed);
+session.setPhase(PHASE.title);
 titlePose();
-syncMode();
+syncPhase();
 
 if (shot) {
-  panel.setHudVisible(false);
-  stageShot(shot, run, panel);
-  if (renderer) {
-    renderer.warm(run.grid);
-    renderer.draw({ lens: run.lens, grid: run.grid, target: run.target, clock: 1.6 });
+  hud.setVisible(false);
+  stageScene(shot, session, hud);
+  if (stage) {
+    stage.preload(session.volume);
+    stage.paint({ view: session.view, volume: session.volume, target: session.target, time: 1.6 });
     requestAnimationFrame(() => {
-      renderer.warm(run.grid);
-      renderer.draw({ lens: run.lens, grid: run.grid, target: run.target, clock: 1.6 });
+      stage.preload(session.volume);
+      stage.paint({ view: session.view, volume: session.volume, target: session.target, time: 1.6 });
       window.__shotReady = true;
     });
   } else {
@@ -281,4 +282,4 @@ if (shot) {
 }
 
 // Reachable from the screenshot harness, and handy in the console.
-window.skyfall = { game: run, hud: panel };
+window.skyfall = { game: session, hud };
