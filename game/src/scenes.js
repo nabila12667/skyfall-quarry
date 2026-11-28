@@ -21,28 +21,34 @@ function ceilingFloor(grid, x, z) {
   return -1;
 }
 
-/** The eye of the camera at the top of the digger's box, whichever way gravity pulls. */
+/**
+ * The eye of the camera, at whichever end of the digger's box gravity makes the head. Standing
+ * on the upturned island puts it just under the ceiling, exactly as the live lens would.
+ */
 function eyeOf(run) {
   const body = run.player.body;
+  const lift = run.state.gravity > 0 ? BODY.tall - BODY.eyeDrop : BODY.eyeDrop;
   return [
     body.x + BODY.span / 2,
-    body.y + BODY.tall - BODY.eyeDrop,
+    body.y + lift,
     body.z + BODY.span / 2,
   ];
 }
 
-/** Point the camera from `eye` at `focus`, keeping upright for the current gravity. */
+/**
+ * Point the camera from `eye` at `focus`. Pitch follows the focus directly — roll, not pitch,
+ * is what turns the view over when gravity does, so aiming at a point works either way up.
+ */
 function aimCamera(run, eye, focus) {
   const dx = focus[0] - eye[0];
   const dy = focus[1] - eye[1];
   const dz = focus[2] - eye[2];
   const length = Math.hypot(dx, dy, dz) || 1;
-  const upright = run.state.gravity > 0 ? 1 : -1;
   run.lens.setPose(
     eye,
     Math.atan2(dx, dz),
-    Math.asin(dy / length) * upright,
-    upright > 0 ? 0 : Math.PI,
+    Math.asin(dy / length),
+    run.state.gravity > 0 ? 0 : Math.PI,
   );
 }
 
@@ -150,13 +156,13 @@ function stageTwist(run, panel) {
   body.vy = 0;
   body.vz = 0;
 
-  // Loose dust in the gap, caught on its way up to the island.
+  // Loose dust in the gap, caught on its way up to the island and framed by the view.
   const dust = [
-    [standX + 2, -4, standZ + 2],
-    [standX + 3, -6, standZ + 1],
-    [standX + 1, -9, standZ + 3],
-    [standX + 5, -5, standZ - 1],
-    [standX + 6, -8, standZ - 2],
+    [2, -5, 2],
+    [3, -7, 4],
+    [1, -8, 5],
+    [5, -6, 3],
+    [6, -9, 5],
   ];
   for (const [dx, drop, dz] of dust) grid.put(standX + dx, roof + drop, standZ + dz, KIND.drift);
 
@@ -171,8 +177,10 @@ function stageTwist(run, panel) {
     satchel: { [KIND.ochre]: 5, [KIND.slate]: 3, [KIND.chalk]: 6, [KIND.drift]: 2 },
   });
 
+  // Look down through the gap at the quarry below: with the view rolled a half turn, the
+  // upturned island reads as the floor at the bottom of the frame and the dust falls upward.
   const eye = eyeOf(run);
-  aimCamera(run, eye, [standX + 6, roof - 3, standZ - 6]);
+  aimCamera(run, eye, [standX + 2, roof - 10, standZ + 7]);
   run.aim();
 
   panel.setTotal(run.state.total);

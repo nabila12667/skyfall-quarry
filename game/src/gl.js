@@ -142,6 +142,63 @@ const FOG_NEAR = 26;
 const FOG_FAR = 96;
 const VERTEX_BYTES = VERTEX_FLOATS * 4;
 const LINE_FLOATS = CUBE_EDGES.length * 2 * 3;
+/** Past this distance a tile is lost in the fog, so it is not worth a draw call. */
+const CULL_RADIUS = 110;
+/** Half the diagonal of a tile, used to make the culling tests conservative. */
+const TILE_REACH = Math.SQRT2;
+
+/** Turn a flat tile index back into (x, y, z) tile coordinates. */
+export function tileCoordinates(grid, index) {
+  const x = index % grid.tileX;
+  const rest = (index / grid.tileX) | 0;
+  return { x, y: rest % grid.tileY, z: (rest / grid.tileY) | 0 };
+}
+
+/** Centre of a tile in world units, from its flat index. */
+export function tileCentre(grid, index) {
+  const { x, y, z } = tileCoordinates(grid, index);
+  const half = grid.tile / 2;
+  return [x * grid.tile + half, y * grid.tile + half, z * grid.tile + half];
+}
+
+/**
+ * Whether a tile can put pixels on screen from this eye and view direction. A tile is skipped
+ * when it is entirely beyond the fog radius or entirely behind the view plane; both tests keep
+ * half the tile's diagonal as slack so a tile straddling the plane is never dropped.
+ */
+export function tileInView(grid, index, eye, forward) {
+  const half = grid.tile / 2;
+  const [cx, cy, cz] = tileCentre(grid, index);
+  const dx = cx - eye[0];
+  const dy = cy - eye[1];
+  const dz = cz - eye[2];
+
+  if (Math.hypot(dx, dy, dz) - half * Math.sqrt(3) > CULL_RADIUS) return false;
+  const facing = dx * forward[0] + dy * forward[1] + dz * forward[2];
+  return facing > -half * TILE_REACH;
+}
+
+/**
+ * Every dirty tile, nearest to the eye first. A broken block and a fresh world both mark tiles
+ * dirty; spending the per-frame rebuild budget on the tiles the player is looking at keeps a
+ * large edit (or the first frame) from popping in the distance before it resolves up close.
+ */
+export function dirtyTilesNearestFirst(grid, eye) {
+  const order = [];
+  for (let index = 0; index < grid.tileCount; index += 1) {
+    if (grid.dirtyAt(index)) order.push(index);
+  }
+
+  const squareDistance = (index) => {
+    const [cx, cy, cz] = tileCentre(grid, index);
+    const dx = cx - eye[0];
+    const dy = cy - eye[1];
+    const dz = cz - eye[2];
+    return dx * dx + dy * dy + dz * dz;
+  };
+  order.sort((a, b) => squareDistance(a) - squareDistance(b));
+  return order;
+}
 
 function compile(gl, kind, source) {
   const shader = gl.createShader(kind);
@@ -260,13 +317,6 @@ export function createRenderer(canvas) {
     }
   }
 
-  /** Turn a flat tile index back into (x, y, z) tile coordinates. */
-  function tileCoordinates(grid, index) {
-    const x = index % grid.tileX;
-    const rest = (index / grid.tileX) | 0;
-    return { x, y: rest % grid.tileY, z: (rest / grid.tileY) | 0 };
-  }
-
   function rebuildTile(grid, index) {
     const { x, y, z } = tileCoordinates(grid, index);
     const meshBytes = buildTileMesh(grid, x, y, z);
@@ -285,9 +335,7 @@ export function createRenderer(canvas) {
 
   /** Rebuild every dirty tile now (used before a screenshot so nothing pops in). */
   function warm(grid) {
-    for (let index = 0; index < grid.tileCount; index += 1) {
-      if (grid.dirtyAt(index)) rebuildTile(grid, index);
-    }
+    for (const index of dirtyTilesNearestFirst(grid, [0, 0, 0])) rebuildTile(grid, index);
   }
 
   function paintSky(clock) {
@@ -357,12 +405,10 @@ export function createRenderer(canvas) {
     projMatrix = projection(FIELD_OF_VIEW, canvas.width / canvas.height, NEAR_CLIP, FAR_CLIP);
     viewMatrix = view(lens.eye, lens.right, lens.up, lens.forward);
 
-    let rebuilt = 0;
-    for (let index = 0; index < grid.tileCount && rebuilt < budget; index += 1) {
-      if (!grid.dirtyAt(index)) continue;
-      rebuildTile(grid, index);
-      rebuilt += 1;
-    }
+    // Rebuild what the player is looking at first, then whatever else fits in the budget.
+    const queue = dirtyTilesNearestFirst(grid, lens.eye);
+    const uploads = Math.min(budget, queue.length);
+    for (let index = 0; index < uploads; index += 1) rebuildTile(grid, queue[index]);
 
     gl.useProgram(world.program);
     gl.uniformMatrix4fv(world.proj, false, projMatrix);
@@ -372,8 +418,9 @@ export function createRenderer(canvas) {
     gl.uniform2f(world.fogSpan, FOG_NEAR, FOG_FAR);
     gl.uniform1f(world.clock, clock);
 
-    for (const mesh of tiles.values()) {
+    for (const [index, mesh] of tiles) {
       if (!mesh.vertices) continue;
+      if (!tileInView(grid, index, lens.eye, lens.forward)) continue;
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
       bindWorldAttributes();
       gl.drawArrays(gl.TRIANGLES, 0, mesh.vertices);
